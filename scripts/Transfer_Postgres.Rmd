@@ -64,8 +64,8 @@ ctu_sql<-paste("select fiscal_year,",
 
 sql_fpds<-dbGetQuery(con,  ctu_sql)
 
-#odbc returns this as a date-time (POSIXct), so as.Date just drops the time.
-sql_fpds$last_modified_date<-as.Date(sql_fpds$last_modified_date)
+#odbc returns datetime2 as a date-time (POSIXct), keeping the time, so no conversion is needed.
+#odbc reads it as UTC by default, so the clock time is unchanged.
 
 sql_fpds<-sql_fpds %>% filter(contract_transaction_unique_key!="NULL" &
                                 !is.na(contract_transaction_unique_key))
@@ -190,8 +190,14 @@ for (fy in 2024:2025){
    FROM raw.source_procurement_transaction p
    LEFT OUTER JOIN helper.contract_fpds_ctu_list c
    on lower(p.detached_award_proc_unique)=lower(c.contract_transaction_unique_key) ")
+  #Older SQL Server rows had their last_modified time dropped (they show midnight), so those
+  #are compared by day; rows with a real time are compared to the second. RPostgres stores
+  #the CTU list's date-times in UTC, so ::timestamp gives back the SQL Server clock time.
   sql<-paste0(sql,"WHERE (c.contract_transaction_unique_key is null or ",
-              "p.last_modified::timestamp::date > c.last_modified_date) and ")
+              "(c.last_modified_date::time <> '00:00:00' and ",
+              " p.last_modified::timestamp > c.last_modified_date::timestamp) or ",
+              "(c.last_modified_date::time =  '00:00:00' and ",
+              " p.last_modified::date > c.last_modified_date::date)) and ")
   #Previously last_modified_date wasn't properly imported, so this used a kludge
   #(lm.t_date > ad.t_date and ad.fiscal_year>2023). If SQL Server's last_modified_date is still
   #unreliable, far more rows will download than expected; check nrow() on the first month.
@@ -302,7 +308,8 @@ for (f in seq_along(file.list)){
     #nchar works on a whole column at once, which is much faster than sapply value by value
     filecheck$maxlen[c]<-max(nchar(as.character(latest_fpds[,filecheck$colname[c]])),na.rm=TRUE)
   }
-  filecheck$importtype<-sapply(latest_fpds,class)
+  #Date-times have two classes (POSIXct, POSIXt); keep the first so the result is a simple vector
+  filecheck$importtype<-sapply(latest_fpds,function(x) class(x)[1])
   t<-read_and_join_experiment(filecheck,"ErrorLogging_Postgres_sizetype.csv",directory="ImportAids//",skip_check_var = "varcharsize",
                               path="offline")
   # t$varcharsize<-text_to_number(t$varcharsize)
@@ -318,12 +325,21 @@ for (f in seq_along(file.list)){
     latest_fpds[,c]<-text_to_number(latest_fpds[,c])
     t$importtype[t$colname==c]<-t$destinationtype[t$colname==c]
   }
-  #Handle dates
-  for(c in t$colname[t$destinationtype %in% c("date","datetime2")& t$importtype=="character"]){
-    if(any(!is.na(latest_fpds[,c])& 
+  #Handle dates: date-only columns
+  for(c in t$colname[t$destinationtype %in% c("date")& t$importtype=="character"]){
+    if(any(!is.na(latest_fpds[,c])&
            is.na(as.Date(latest_fpds[,c]))))
       stop(paste("Conversion to date failed for",c))
     latest_fpds[,c]<-as.Date(latest_fpds[,c])
+    t$importtype[t$colname==c]<-t$destinationtype[t$colname==c]
+  }
+  #Handle date-times: keep the time. truncated=3 also accepts date-only values like "2010-12-01".
+  #UTC means no time zone shift, so the clock time is written as-is.
+  for(c in t$colname[t$destinationtype %in% c("datetime2")& t$importtype=="character"]){
+    newval<-ymd_hms(latest_fpds[,c], truncated=3, tz="UTC", quiet=TRUE)
+    if(any(!is.na(latest_fpds[,c]) & latest_fpds[,c]!="" & is.na(newval)))
+      stop(paste("Conversion to date-time failed for",c))
+    latest_fpds[,c]<-newval
     t$importtype[t$colname==c]<-t$destinationtype[t$colname==c]
   }
   #Handle bits
@@ -338,22 +354,25 @@ for (f in seq_along(file.list)){
     latest_fpds[,c]<-newval
     t$importtype[t$colname==c]<-t$destinationtype[t$colname==c]
   }
-  t$importtype<-sapply(latest_fpds,class)
+  t$importtype<-sapply(latest_fpds,function(x) class(x)[1])
   #Rows without an action_date would never fall in a date window, so stop rather than skip them.
-  if(any(is.na(latest_fpds$action_date)))
+  #action_date may now be a date-time; comparing that with a Date gives wrong answers in R
+  #(seconds vs days), so the windows use the date part only. Uploaded rows keep the full value.
+  action_day<-as.Date(latest_fpds$action_date)
+  if(any(is.na(action_day)))
     stop(paste("Rows with a missing action_date in",file.list[f]))
-  day1<-min(latest_fpds$action_date)
+  day1<-min(action_day)
   #To resume after a crash, set day1 by hand here (e.g. day1<-as.Date('2023-05-30')),
   #then set it back to the line above for normal runs. The row check below will then
   #stop, which is expected for a resumed file.
-  enddate<-max(latest_fpds$action_date)
+  enddate<-max(action_day)
   uploaded<-0
   start<-day1
   #Loop until we've passed the last date, however many windows that takes
   while(start<=enddate){
     end<-start+interval_days
     if(end>(enddate+1)) {end<-enddate+1}
-    latest_fpds_filtered<-latest_fpds %>% filter(action_date>= start & action_date<end)
+    latest_fpds_filtered<-latest_fpds[action_day>=start & action_day<end, , drop=FALSE]
     print(c("Upload Current Start:",format(start,"%Y %b %d"),"Next Start:",format(end,"%Y %b %d"), nrow(latest_fpds_filtered),format(Sys.time(), "%c")))
     dbAppendTable(conn = vmcon,
                   name = SQL('"ErrorLogging"."source_procurement_transaction"'),
