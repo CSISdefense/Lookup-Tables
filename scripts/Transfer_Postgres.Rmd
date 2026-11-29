@@ -55,7 +55,7 @@ con <- dbConnect(odbc(),
 ctu_sql<-paste("select fiscal_year,",
                 "contract_transaction_unique_key,",
                 "csistransactionid,",
-                "last_modified_date",
+                "last_modified_date,",  #This comma was missing, which turned the next line into an alias
                "total_outlayed_amount_for_overall_award",
                 "FROM contract.FPDS",
                 "ORDER BY fiscal_year, contract_transaction_unique_key",
@@ -64,7 +64,8 @@ ctu_sql<-paste("select fiscal_year,",
 
 sql_fpds<-dbGetQuery(con,  ctu_sql)
 
-sql_fpds$last_modified_date<-as.Date(sql_fpds$last_modified_date,format="%Y-%m%-%d 00:00:00.0000000")
+#odbc returns this as a date-time (POSIXct), so as.Date just drops the time.
+sql_fpds$last_modified_date<-as.Date(sql_fpds$last_modified_date)
 
 sql_fpds<-sql_fpds %>% filter(contract_transaction_unique_key!="NULL" &
                                 !is.na(contract_transaction_unique_key))
@@ -87,16 +88,25 @@ save(sql_fpds,file=file.path("..","..","USAspending-local",paste("contract_fpds_
 #But this is just 11 of the fields. 
 # 2017 4912947 started 08:07, finished 11:08
 # 2018 5618756 started 11:08, finished 14:05
-pgpwd<-askpass("Please enter the Postgres account password")
-login<-askpass("Please enter the SQL login account")
-pwd<-askpass("Please enter the SQL account password")
+if(!exists("pgpwd"))
+  pgpwd<-askpass("Please enter the Postgres root account password")
+if(!exists("login"))
+  login<-askpass("Please enter the SQL login account")
+if(!exists("pwd"))
+  pwd<-askpass("Please enter the SQL account password")
 
-pgcon <- dbConnect(odbc(),
-                   Driver = "PostgreSQL Unicode(x64)",
-                   Server = "127.0.0.1",
-                   Database = "raw",
-                   UID = "postgres",
-                   PWD =pgpwd)
+#The full restore lives in the data_store_api database (raw is now a schema inside it).
+#RPostgres is used instead of odbc because dbWriteTable then uses Postgres's bulk COPY
+#command, which is far faster for uploads. Install once with install.packages("RPostgres").
+library(RPostgres)
+connect_postgres<-function(){
+  dbConnect(RPostgres::Postgres(),
+            host = "127.0.0.1",
+            dbname = "data_store_api",
+            user = "root",
+            password = pgpwd)
+}
+pgcon<-connect_postgres()
 
 
 if(dir.exists("C:\\Users\\grego\\Repositories\\USAspending-local\\")){
@@ -115,43 +125,28 @@ postgresdir<-"Postgres_2025_04_08"
 #### Upload contract_fpds_ctu list to Postgres database #####
 
 
-#Ideally this should pull down automatically. 
-sql_fpds<-read_delim(file.path(path,"contract_fpds_ctu_list_2025_04_13.txt"),delim="\t",col_types="iciT") #T or c for last_modified?
-  #necessary?
-
-
-##Took roughly 24 hours
-for (fy in 1962:2025){
-  pgcon <- dbConnect(odbc(),
-                     Driver = "PostgreSQL Unicode(x64)",
-                     Server = "127.0.0.1",
-                     Database = "raw",
-                     UID = "postgres",
-                     PWD =pgpwd)
-  print(c("Fiscal Year",fy,"Upload Start", format(Sys.time(), "%c")))
-  sql_fpds_fy<-sql_fpds %>%filter(fiscal_year==fy) %>%as.data.frame()
-    for (r in 0:floor(nrow(sql_fpds_fy)/1000000)){
-    start<-(r*1000000)+1
-    end<-((r+1)*1000000)
-    #Stop when we've reached the end of imports
-    if(start>nrow(sql_fpds_fy)) {break}
-    if(end>nrow(sql_fpds_fy)) {end<-nrow(sql_fpds_fy)}
-    print(c(start,end, format(Sys.time(), "%c")))
-    dbAppendTable(conn = pgcon, 
-                  name = SQL('"helper"."contract_fpds_ctu_list"'), 
-                  value = sql_fpds_fy[start:end,])  ## x is any data frame
-    #https://stackoverflow.com/questions/66864660/r-dbi-sql-server-dbwritetable-truncates-rows-field-types-parameter-does-not-w
-    # values <- DBI::sqlAppendTable(
-    #   vmcon = vmcon,
-    #   table = Id(database = "CSIS360", schema = "ErrorLogging", table = "FPDSstage1"),
-    #   values = i[start:end,])
-    # DBI::dbExecute(conn = vmcon, values)
-  }
-  #Note, transactions will not commit until you disconnect! Whether or not
-  #the computer maintains this connection in the meantime doesn't matter,
-  #formal disconnection is required.
-  dbDisconnect(pgcon)
+#Load the most recent CTU list saved by the saveCTU chunk above, unless it is still in memory.
+#The file names end in yyyy_mm_dd, so sorting them alphabetically puts the newest last.
+if(!exists("sql_fpds")){
+  ctu_files<-list.files(path, pattern="^contract_fpds_ctu_list_.*\\.rda$")
+  print(c("Loading", max(ctu_files)))
+  load(file.path(path, max(ctu_files)))
 }
+
+#Previously took roughly 24 hours with dbAppendTable over odbc. dbWriteTable through RPostgres
+#sends the whole table with a single bulk COPY, so this should take minutes.
+#overwrite=TRUE replaces the previous list, so there is no need to empty the table first.
+print(c("CTU upload start", nrow(sql_fpds), format(Sys.time(), "%c")))
+dbExecute(pgcon, "CREATE SCHEMA IF NOT EXISTS helper")
+dbWriteTable(pgcon,
+             Id(schema = "helper", table = "contract_fpds_ctu_list"),
+             as.data.frame(sql_fpds),
+             overwrite = TRUE)
+#Index the key on the same lower() expression the joins below use, then refresh statistics
+#so the query planner knows how big the table is.
+dbExecute(pgcon, "CREATE INDEX ON helper.contract_fpds_ctu_list (lower(contract_transaction_unique_key))")
+dbExecute(pgcon, "ANALYZE helper.contract_fpds_ctu_list")
+print(c("CTU upload complete", format(Sys.time(), "%c")))
 
 #### Transfer New or Modified Rows ####
 ##### Download new or changed rows from Postgres database #####
@@ -177,53 +172,52 @@ download_from_postgres<-function(
 }
 
 
--
-ostgresdir<-"Postgres_2025_04_08"
 #Split year is used to avoid memory problems that may come with importing millions of rows from the new year.
 #It might also be a highly modified year (e.g. 1.5 million + rows) or for multiple years for a computer with less memory available.
 #Each month for a new year, at 560,000 or so a month, takes around a half hour.
 split_year<-c(2024,2025)
+#In data_store_api, action_date and last_modified are stored as text such as
+#"2022-10-27 12:59:52", so they are cast to dates with ::date.
+#The fiscal year is calculated directly (adding 3 months moves October-December into the next
+#calendar year), which replaces the joins to helper.date_list.
+fy_sql<-"extract(year from p.action_date::date + interval '3 months')"
+pgcon<-connect_postgres()
 for (fy in 2024:2025){
-  pgcon <- dbConnect(odbc(),
-                     Driver = "PostgreSQL Unicode(x64)",
-                     Server = "127.0.0.1",
-                     Database = "raw",
-                     UID = "postgres",
-                     PWD =pgpwd)
+  #New rows are missing from the CTU list; modified rows were changed in USAspending after the
+  #last_modified_date recorded in SQL Server. lower() matches keys the same way SQL Server's
+  #case-insensitive collation does, and is used the same way in the deleted-row query below.
   sql<-paste0(" SELECT p.*
    FROM raw.source_procurement_transaction p
    LEFT OUTER JOIN helper.contract_fpds_ctu_list c
-   on p.detached_award_proc_unique=c.contract_transaction_unique_key
-   LEFT OUTER JOIN helper.date_list ad
-   on p.action_date=ad.action_date
-   LEFT OUTER JOIN helper.date_list lm
-   on p.last_modified=lm.action_date ")
+   on lower(p.detached_award_proc_unique)=lower(c.contract_transaction_unique_key) ")
   sql<-paste0(sql,"WHERE (c.contract_transaction_unique_key is null or ",
-              "(lm.t_date > ad.t_date and ad.fiscal_year>2023)) and ")
-  #Last modified date wasn't properly imported, so using the kludge since everything was updated in 2024_02
-  
+              "p.last_modified::timestamp::date > c.last_modified_date) and ")
+  #Previously last_modified_date wasn't properly imported, so this used a kludge
+  #(lm.t_date > ad.t_date and ad.fiscal_year>2023). If SQL Server's last_modified_date is still
+  #unreliable, far more rows will download than expected; check nrow() on the first month.
+
   if(fy %in% split_year){
-    sql<-paste0(sql,"ad.fiscal_year = ",fy," and ")
+    sql<-paste0(sql,fy_sql," = ",fy," and ")
     for (i in 1:12){
     download_from_postgres( pgcon,
-                            paste0(sql,"date_part('month', ad.t_date) =",i," ;"),
+                            paste0(sql,"extract(month from p.action_date::date) =",i," ;"),
                             fy+(i/100),
                             file.path(path,postgresdir),
                             file=paste0("fpds_fy_",fy,"_",i,".rda"))
     }
   } else if(fy==1989 ){
-    sql<-paste0(sql,"ad.fiscal_year <= ",fy,";")
+    sql<-paste0(sql,fy_sql," <= ",fy,";")
     download_from_postgres( pgcon,
                             sql,
                             fy,
                             file.path(path,postgresdir),
                             file=paste0("fpds_fy_",fy,"and_before.rda"))
   } else {
-    sql<-paste0(sql,"ad.fiscal_year = ",fy,";")
+    sql<-paste0(sql,fy_sql," = ",fy,";")
     download_from_postgres( pgcon,
                             sql,
                             fy,
-                            file,path(path,postgresdir),
+                            file.path(path,postgresdir),
                             file=paste0("fpds_fy_",fy,".rda"))
   }
 }
@@ -275,12 +269,13 @@ for (fy in 2024:2025){
 #FY 2025-Mar 0954
 #FY 2025-April 0955
 
-file.list<-list.files(file.path(path,postgresdir))
-file.list[36]
+#Only the download files, so the loop below covers however many there are.
+file.list<-list.files(file.path(path,postgresdir), pattern="^fpds_fy_.*\\.rda$")
+length(file.list)
 
 # Single months of 2024 lacking previous imports take 2 hours or often more.
 interval_days<-10
-for (f in 1:36){
+for (f in seq_along(file.list)){
   vmcon <- dbConnect(odbc(),
                      Driver = "SQL Server",
                      Server = "vmsqldiig.database.windows.net",
@@ -304,7 +299,8 @@ for (f in 1:36){
   filecheck$maxlen<-NULL
   for(c in 1:nrow(filecheck)){
     if (numbers::mod(c,50) == 0) print(c)
-    filecheck$maxlen[c]<-max(sapply(latest_fpds[,filecheck$colname[c]],nchar),na.rm=TRUE)
+    #nchar works on a whole column at once, which is much faster than sapply value by value
+    filecheck$maxlen[c]<-max(nchar(as.character(latest_fpds[,filecheck$colname[c]])),na.rm=TRUE)
   }
   filecheck$importtype<-sapply(latest_fpds,class)
   t<-read_and_join_experiment(filecheck,"ErrorLogging_Postgres_sizetype.csv",directory="ImportAids//",skip_check_var = "varcharsize",
@@ -343,36 +339,42 @@ for (f in 1:36){
     t$importtype[t$colname==c]<-t$destinationtype[t$colname==c]
   }
   t$importtype<-sapply(latest_fpds,class)
-  day1<-as.Date('2023-05-30') #min(latest_fpds$action_date) 
+  #Rows without an action_date would never fall in a date window, so stop rather than skip them.
+  if(any(is.na(latest_fpds$action_date)))
+    stop(paste("Rows with a missing action_date in",file.list[f]))
+  day1<-min(latest_fpds$action_date)
+  #To resume after a crash, set day1 by hand here (e.g. day1<-as.Date('2023-05-30')),
+  #then set it back to the line above for normal runs. The row check below will then
+  #stop, which is expected for a resumed file.
   enddate<-max(latest_fpds$action_date)
-  for (r in 0:floor(366/interval_days)){  #reset to 0 when not recovering from a crash
-    start<-day1+days((r*interval_days))
-    end<-day1+days(((r+1)*interval_days))
-    #Stop when we've reached the end of imports
-    if(start>enddate) {break}
+  uploaded<-0
+  start<-day1
+  #Loop until we've passed the last date, however many windows that takes
+  while(start<=enddate){
+    end<-start+interval_days
     if(end>(enddate+1)) {end<-enddate+1}
     latest_fpds_filtered<-latest_fpds %>% filter(action_date>= start & action_date<end)
-    print(c("Upload Current Start:",format(start,fmt="yyyy mmm dd"),"Next Start:",format(end,fmt="yyyy mmm dd"), nrow(latest_fpds_filtered),format(Sys.time(), "%c")))
-    dbAppendTable(conn = vmcon, 
-                  name = SQL('"ErrorLogging"."source_procurement_transaction"'), 
+    print(c("Upload Current Start:",format(start,"%Y %b %d"),"Next Start:",format(end,"%Y %b %d"), nrow(latest_fpds_filtered),format(Sys.time(), "%c")))
+    dbAppendTable(conn = vmcon,
+                  name = SQL('"ErrorLogging"."source_procurement_transaction"'),
                   value = latest_fpds_filtered)  ## x is any data frame
     #https://stackoverflow.com/questions/66864660/r-dbi-sql-server-dbwritetable-truncates-rows-field-types-parameter-does-not-w
+    uploaded<-uploaded+nrow(latest_fpds_filtered)
+    start<-end
   }
   #Note, transactions will not commit until you disconnect! Whether or not
   #the computer maintains this connection in the meantime doesn't matter,
   #formal disconnection is required.
   dbDisconnect(vmcon)
+  #Confirm every row in the file was sent
+  if(uploaded!=nrow(latest_fpds))
+    stop(paste("Uploaded",uploaded,"of",nrow(latest_fpds),"rows from",file.list[f]))
 }
 #### Log Unmatched Rows ####
 
 ##### Download deleted row list from ErrorLogging.unmatched_contract_transaction_unique_key####
 #Download the deleted rows. This can be done in one batch because it is just a single column
-pgcon <- dbConnect(odbc(),
-                   Driver = "PostgreSQL Unicode(x64)",
-                   Server = "127.0.0.1",
-                   Database = "raw",
-                   UID = "postgres",
-                   PWD =pgpwd)
+pgcon<-connect_postgres()
 sql<-paste0(" SELECT c.contract_transaction_unique_key
    FROM  helper.contract_fpds_ctu_list c
    LEFT OUTER JOIN raw.source_procurement_transaction p
@@ -386,19 +388,13 @@ save(delete_fpds,file= file.path(path,"delete_fpds.rda"))
 
 ##### Upload deleted row list to ErrorLogging.unmatched_contract_transaction_unique_key####
 # Upload deleted rows, just a small number of columns, so hopefully much faster
-n<-nrow(delete_fpds)
-delete_fpds<-distinct(delete_fpds)
+delete_fpds<-as.data.frame(distinct(delete_fpds))
 interval<-100000
-start1<-2
-delete_fpds<-as.data.frame(delete_fpds)
-for (f in 1:(n/interval)){
-  start<-start1+f*interval
-  end<-start1+(f+1)*interval-1
-  #Stop when we've reached the end of imports
-  if(start>nrow(delete_fpds)) {break}
-  if(end>nrow(delete_fpds)) {end<-nrow(delete_fpds)}
-  delete_fpds_filtered<-as.data.frame(delete_fpds[start:end,])
-  colnames(delete_fpds_filtered)[1]<-"contract_transaction_unique_key"
+#seq() gives the first row of each chunk: 1, 100001, 200001, ... so nothing is skipped
+for (start in seq(1, nrow(delete_fpds), by=interval)){
+  end<-min(start+interval-1, nrow(delete_fpds))
+  #drop=FALSE keeps a one-column data frame (and its column name) instead of a plain vector
+  delete_fpds_filtered<-delete_fpds[start:end, , drop=FALSE]
   vmcon <- dbConnect(odbc(),
                      Driver = "SQL Server",
                      Server = "vmsqldiig.database.windows.net",
@@ -424,6 +420,9 @@ for (f in 1:(n/interval)){
 
 # proc<-dbReadTable(pgcon,  name = SQL('"raw"."detached_award_2023"'))
 #1977-2024 2024-02-08 YTD. NOte that probably everything pre-1990 I should probably capture in one single query.
+#NOTE: raw.detached_award_proc_unique_csis was a custom table in the old "raw" database and does
+#not exist in data_store_api. Recreate it there (or query raw.source_procurement_transaction
+#directly) before running this section.
 for (fy in 2004:2005){
   vmcon <- dbConnect(odbc(),
                      Driver = "SQL Server",

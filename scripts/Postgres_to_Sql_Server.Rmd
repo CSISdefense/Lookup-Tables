@@ -42,15 +42,17 @@ TryConvertList<-create_try_converts(MergeDestination.df,"ETL","source_procuremen
                                     ,IncludeAlters=TRUE,
                                     Apply_Drop = FALSE,
                                     IncludeSingle = FALSE)
-if(!is.null(nrow(TryConvertList)))
-  write(TryConvertList,"Output\\PostgresTryConvertList.txt_FPDS.txt")
+#create_try_converts returns 0 when there's nothing to convert. Otherwise it may return a matrix
+#or a plain character vector (which has no nrow), so test for the 0 instead.
+if(!identical(TryConvertList,0))
+  write(TryConvertList,"Output\\PostgresTryConvertList_FPDS.txt")
 TryConvertList<-create_try_converts(MergeSPT.df,"ETL","source_procurement_transaction"
                                     ,IncludeAlters=TRUE
                                     ,IncludeSingle = FALSE
                                     ,IncludeMultiple = FALSE
                                     ,Apply_Drop = FALSE
                                     )
-if(!is.null(nrow(TryConvertList)))
+if(!identical(TryConvertList,0))
   write(TryConvertList,"Output\\PostgresTryConvertList_FPDSstage2.txt")
 write_delim(MergeSPT.df %>% select(SourceVariableName,SourceVariableType,CSISvariableType)%>%
         mutate(SourceVariableType=ifelse(!is.na(CSISvariableType),CSISvariableType,SourceVariableType),
@@ -113,7 +115,7 @@ write(count_list,"Output//ETL_source_procurement_transaction_count_empties.txt")
 
 
 #Transfer from ETL.source_procurement_transaction to Contract.FPDS
-if(nrow(MergeDestination.df[is.na(MergeDestination.df$CSISvariableType)&is.na(MergeDestination.df$IsDroppedNameField),])>1){
+if(nrow(MergeDestination.df[is.na(MergeDestination.df$CSISvariableType)&is.na(MergeDestination.df$IsDroppedNameField),])>0){
   write.csv(MergeDestination.df[is.na(MergeDestination.df$CSISvariableType)&is.na(MergeDestination.df$IsDroppedNameField),],
             file="Output/Unmatched_NameConversion.csv")
   stop("Update ImportAids/NameList.csv using Output/Unmatched_NameConversion.csv")
@@ -128,7 +130,7 @@ DroppedFieldFK<-DroppedFieldFK  %>% filter(!SourceVariableName %in% c("[USAspend
 DroppedFieldFK<-DroppedFieldFK  %>% filter(!Pair %in% c("a76action", "clingercohenact", "multiyearcontract", "purchasecardaspaymentmethod"))
 #CSISstage2id is just for internal checks
 DroppedFieldFK<-DroppedFieldFK  %>% filter(SourceVariableType != "[int] IDENTITY(1,1)")
-if(nrow(DroppedFieldFK>1)){
+if(nrow(DroppedFieldFK)>0){
   write.csv(DroppedFieldFK,
             file="Output/NameConversion_Missing_ForeignKey.csv")
   stop("Missing a foreign key assignment for a code / dropped name field combination")
