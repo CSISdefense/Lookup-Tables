@@ -1,11 +1,11 @@
 ---
 title: "Postgrs to SQL Server"
-author: "Greg Sanders"
+author: "Greg Sanders, co-authored by Claude"
 date: "2026-06-11"
 output: html_document
 ---
 
-#### Setup #####
+# Setup 
 Note that you'll need a local install of Postgres for this to work.
 https://www.postgresql.org/
 
@@ -23,6 +23,7 @@ library(csis360)
 library(readr)
 library(sqldf)
 library(odbc)
+library(RPostgres)
 library(askpass)
 library(DBI)
 source("..//scripts//SQLimportTools.r")
@@ -30,7 +31,8 @@ path=".."
 ```
 
 
-### Save currrent contract_transaction_unique_key (CTU) values
+# Prepare Postgres
+## Download SqlServer contract_transaction_unique_key (CTU) values
 Save a complete download of current CTU values. This can be done in
 Lookup_Tables/SQL/postgres_exploration.sql 
 
@@ -76,7 +78,7 @@ save(sql_fpds,file=file.path("..","..","USAspending-local",paste("contract_fpds_
 
 ```
 
-
+## Upload SQL Server to Postgres
 
 ```{r}
 
@@ -97,8 +99,8 @@ if(!exists("pwd"))
 
 #The full restore lives in the data_store_api database (raw is now a schema inside it).
 #RPostgres is used instead of odbc because dbWriteTable then uses Postgres's bulk COPY
-#command, which is far faster for uploads. Install once with install.packages("RPostgres").
-library(RPostgres)
+#command, which is far faster for uploads
+
 connect_postgres<-function(){
   dbConnect(RPostgres::Postgres(),
             host = "127.0.0.1",
@@ -120,7 +122,7 @@ if(dir.exists("C:\\Users\\grego\\Repositories\\USAspending-local\\")){
 } else{
   stop("USAspending-local dir location unknown")
 }
-postgresdir<-"Postgres_2025_04_08"
+postgresdir<-"Postgres_2026_10_06"
 
 #### Upload contract_fpds_ctu list to Postgres database #####
 
@@ -147,9 +149,13 @@ dbWriteTable(pgcon,
 dbExecute(pgcon, "CREATE INDEX ON helper.contract_fpds_ctu_list (lower(contract_transaction_unique_key))")
 dbExecute(pgcon, "ANALYZE helper.contract_fpds_ctu_list")
 print(c("CTU upload complete", format(Sys.time(), "%c")))
+```
 
-#### Transfer New or Modified Rows ####
-##### Download new or changed rows from Postgres database #####
+#Transfer New or Modified Rows #
+## Download new or changed rows from Postgres database
+
+```{r TransferRows}
+
 #Takes 20-40 minutes for the each of the early years. Grouping those up to 2000
 #to reduce query fixed costs.
 #Subseqeuntly they start to scale up in duration when mre rows show up. Raising to
@@ -175,14 +181,14 @@ download_from_postgres<-function(
 #Split year is used to avoid memory problems that may come with importing millions of rows from the new year.
 #It might also be a highly modified year (e.g. 1.5 million + rows) or for multiple years for a computer with less memory available.
 #Each month for a new year, at 560,000 or so a month, takes around a half hour.
-split_year<-c(2024,2025)
+split_year<-c(2024,2025,2026)
 #In data_store_api, action_date and last_modified are stored as text such as
 #"2022-10-27 12:59:52", so they are cast to dates with ::date.
 #The fiscal year is calculated directly (adding 3 months moves October-December into the next
 #calendar year), which replaces the joins to helper.date_list.
 fy_sql<-"extract(year from p.action_date::date + interval '3 months')"
 pgcon<-connect_postgres()
-for (fy in 2024:2025){
+for (fy in split_year){
   #New rows are missing from the CTU list; modified rows were changed in USAspending after the
   #last_modified_date recorded in SQL Server. lower() matches keys the same way SQL Server's
   #case-insensitive collation does, and is used the same way in the deleted-row query below.
@@ -227,9 +233,13 @@ for (fy in 2024:2025){
                             file=paste0("fpds_fy_",fy,".rda"))
   }
 }
+```
+
+## Upload new or changed rows to SQL server
+
+```{r UploadToSQLServer}
 
 
-##### Upload new or changed rows to SQL server #####
 
 # I keep encountering this error on my lpatop and I don't know why. 
 #Solution might be to just allow some way of recovering from an error and tracking what already went in.
@@ -290,7 +300,7 @@ for (f in seq_along(file.list)){
                      PWD =pwd)
   
   load(file.path(path,postgresdir,file.list[f]))
-  #I've sometimes added an entirely empty fiscal_year folde. Remove it.
+  #I've sometimes added an entirely empty fiscal_year folder. Remove it.
   if("fiscal_year" %in% colnames(latest_fpds)){
     if(all(is.na(latest_fpds$fiscal_year)))
       latest_fpds<-latest_fpds[colnames(latest_fpds) !="fiscal_year"]
@@ -389,9 +399,12 @@ for (f in seq_along(file.list)){
   if(uploaded!=nrow(latest_fpds))
     stop(paste("Uploaded",uploaded,"of",nrow(latest_fpds),"rows from",file.list[f]))
 }
-#### Log Unmatched Rows ####
+```
 
-##### Download deleted row list from ErrorLogging.unmatched_contract_transaction_unique_key####
+
+# Log Unmatched Rows
+## Download deleted row list from ErrorLogging.unmatched_contract_transaction_unique_key
+```{r Unmatched}bs
 #Download the deleted rows. This can be done in one batch because it is just a single column
 pgcon<-connect_postgres()
 sql<-paste0(" SELECT c.contract_transaction_unique_key
@@ -433,9 +446,13 @@ for (start in seq(1, nrow(delete_fpds), by=interval)){
   #formal disconnection is required.
   dbDisconnect(vmcon)
 }
+```
 
+
+## Transfer selected fields from Postgres database to fill in gaps
+```{r TransfrFromPostgres}
  
-#### Transfer selected fields from Postgres database to fill in gaps #####
+
 
 # proc<-dbReadTable(pgcon,  name = SQL('"raw"."detached_award_2023"'))
 #1977-2024 2024-02-08 YTD. NOte that probably everything pre-1990 I should probably capture in one single query.

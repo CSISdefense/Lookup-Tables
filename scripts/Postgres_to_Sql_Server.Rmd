@@ -1,13 +1,13 @@
 ---
 title: "Postgrs to SQL Server"
-author: "Greg Sanders"
+author: "Greg Sanders, edited by Claude"
 date: "2026-06-11"
 output: html_document
 ---
 
 #Setup
 ```{r Setup}
-source("scripts//SQLimportTools.r")
+source("..//scripts//SQLimportTools.r")
 library(tidyverse)
 ```
 
@@ -15,15 +15,15 @@ library(tidyverse)
 #Match up ETL.source_procurement_transaction to Contract.FPDS 
 ```{r Match}
 Import.df<-read_create_table("ETL.source_procurement_transaction.Table.sql",
-                                      dir="SQL")
+                                      dir="..//SQL")
 Import.df<-translate_name(Import.df,file="PostgresNameConversion.csv")
 
 SPTtable.df<-read_create_table("ETL.source_procurement_transaction.Table.sql",
-                                       dir="SQL")
+                                       dir="..//SQL")
 
 
 DestinationTable.df<-read_create_table("Contract.FPDS.Table.sql",
-                                       dir="SQL")
+                                       dir="..//SQL")
 
 
 translate_name(DestinationTable.df,test_only=TRUE)
@@ -77,7 +77,7 @@ select_missing_code <- create_foreign_key_assigments("ETL",
                                         "source_procurement_transaction",
                                         "Contract",
                                         "FPDS",
-                                        dir="sql",
+                                        dir="..//SQL",
                               suppress_alter = TRUE,
                               suppress_insert = TRUE,
                               skip_list = skip_list,
@@ -98,7 +98,7 @@ input_missing_code <- create_foreign_key_assigments("ETL",
                                                      "source_procurement_transaction",
                                                     "Contract",
                                                     "FPDS",
-                                                     dir="sql",
+                                                     dir="..//SQL",
                                                      suppress_select = TRUE,
                                                     suppress_alter = TRUE,
                                                     suppress_update= TRUE,
