@@ -86,11 +86,9 @@ con <- dbConnect(odbc(),
 ctu_sql<-paste("select fiscal_year,",
                 "contract_transaction_unique_key,",
                 "csistransactionid,",
-                "last_modified_date,",  #This comma was missing, which turned the next line into an alias
-                #When USAspending first loaded and last rewrote the row; used by the quick sync below
+                "last_modified_date,", 
                 "created_at,",
                 "updated_at,",
-               "total_outlayed_amount_for_overall_award",
                 "FROM contract.FPDS",
                 "ORDER BY fiscal_year, contract_transaction_unique_key",
                 collapse=" ")
@@ -468,8 +466,9 @@ for (f in seq_along(file.list)){
 
 # Log Unmatched Rows
 ## Download deleted row list from ETL.unmatched_contract_transaction_unique_key
+Download the deleted rows. This can be done in one batch because it is just a single column/
 ```{r Unmatched}
-#Download the deleted rows. This can be done in one batch because it is just a single column
+
 pgcon<-connect_postgres()
 sql<-paste0(" SELECT c.contract_transaction_unique_key
    FROM  helper.contract_fpds_ctu_list c
@@ -481,9 +480,12 @@ print(c("Download start", format(Sys.time(), "%c")))
 delete_fpds<-dbGetQuery(pgcon, sql)
 print(c("Download complete",nrow(delete_fpds), format(Sys.time(), "%c")))
 save(delete_fpds,file= file.path(path,"delete_fpds.rda"))
+```
 
-##### Upload deleted row list to ETL.unmatched_contract_transaction_unique_key####
-# Upload deleted rows, just a small number of columns, so hopefully much faster
+## Upload deleted row list to ETL.unmatched_contract_transaction_unique_key####
+Upload deleted rows, just a small number of columns, so hopefully much faster
+
+```{r UnmatchedUpload}
 delete_fpds<-as.data.frame(distinct(delete_fpds))
 interval<-100000
 #seq() gives the first row of each chunk: 1, 100001, 200001, ... so nothing is skipped
@@ -497,7 +499,6 @@ for (start in seq(1, nrow(delete_fpds), by=interval)){
                      Database = "CSIS360",
                      UID = login,
                      PWD =pwd)
-  
   
   print(c("Upload Current Start:",start,"Next Start:",end+1,format(Sys.time(), "%c")))
   dbAppendTable(conn = vmcon, 
@@ -513,16 +514,17 @@ for (start in seq(1, nrow(delete_fpds), by=interval)){
 ```
 
 
-## Transfer selected fields from Postgres database to fill in gaps
-```{r TransfrFromPostgres}
- 
+# Transfer selected fields from Postgres database to fill in gaps
+This is not necessary by default. It is used to fill in rows with known gaps in  alarge jump.
 
+1977-2024 2024-02-08 YTD. NOte that probably everything pre-1990 I should probably capture in one single query.
+
+NOTE: raw.detached_award_proc_unique_csis was a custom table in the old "raw" database and does not exist in data_store_api. Recreate it there (or query raw.source_procurement_transaction directly) before running this section.
+
+
+```{r TransfrFromPostgres}
 
 # proc<-dbReadTable(pgcon,  name = SQL('"raw"."detached_award_2023"'))
-#1977-2024 2024-02-08 YTD. NOte that probably everything pre-1990 I should probably capture in one single query.
-#NOTE: raw.detached_award_proc_unique_csis was a custom table in the old "raw" database and does
-#not exist in data_store_api. Recreate it there (or query raw.source_procurement_transaction
-#directly) before running this section.
 for (fy in 2004:2005){
   vmcon <- dbConnect(odbc(),
                      Driver = "SQL Server",
