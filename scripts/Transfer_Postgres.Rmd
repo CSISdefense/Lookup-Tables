@@ -11,6 +11,24 @@ https://www.postgresql.org/
 
 This should hopefully not be routinely necessary because monthly delta files are much faster.
 
+Sources:
+https://stackoverflow.com/questions/14334840/how-to-insert-a-dataframe-into-a-sql-server-table
+https://stackoverflow.com/questions/54692733/how-to-insert-r-dataframe-into-existing-table-in-sql-server
+https://stackoverflow.com/questions/1402001/ms-sql-bulk-insert-with-rodbc/42489082#42489082
+
+### Defining Unique Transaction Keys in USAspending
+https://usaspending-help.zendesk.com/hc/en-us/community/posts/360033231714-Unique-Transaction-Keys-Added-to-Contract-and-Financial-Assistance-Downloads-
+The following Unique Transaction IDs have been added to the downloads across USAspending.gov. 
+ 
+1. For Contract Award records:
+ 
+A concatenation of agencyID, parent_award_agency_id, award_id_piid, modification_number, parent_award_id, and transaction_number, with a single underscore ('_') character inserted in between each. If a field is blank, it is recorded as "-NONE-". agencyID is an FPDS field that captures the SubTier Agency that submitted the transaction to FPDS (often distinct from the awarding agency). These same six fields are part of the unique key for contract awards in FPDS.
+
+3. Contract IDV Award records:
+  
+The same format as Contract Award is used, but only agencyID, award_id_piid, and modification_number are filled in, even if additional fields in the key are present in the IDV record; the rest of the fields are recorded as "- NONE-" for unique key purposes, even when present. This follows the unique key model for contract IDVs in FPDS.
+
+
 ```{r setup, include=FALSE}
 library(dplyr)
 library(tidyr)
@@ -149,14 +167,18 @@ print(c("CTU upload complete", format(Sys.time(), "%c")))
 
 #Transfer New or Modified Rows 
 ## Download new or changed rows from Postgres database
+Takes 20-40 minutes for the each of the early years. Grouping those up to 1989 to reduce query fixed costs.
+
+Subseqeuntly they start to scale up in duration when more rows show up. Raising to something like an hour per million rows.
+
+Note, by using a second computer, the upload can happen in parallel because Azure and Postgres are different DBs
+
+Split year is used to avoid memory problems that may come with importing millions of rows from the new year.  It might also be a highly modified year (e.g. 1.5 million + rows) or for multiple years for a computer with less memory available.  Each month for a new year, at 560,000 or so a month, takes around a half hour.
+
+In my November 29 restart, which due to a mistake on my end began with 2024, the split monthly runs are taking roughly 40 minutes per 20k download, seemingly slower than the one hour per million row mentioned above.  I'm not sure if that reflects out of date information above.
 
 ```{r TransferRows}
 
-#Takes 20-40 minutes for the each of the early years. Grouping those up to 2000
-#to reduce query fixed costs.
-#Subseqeuntly they start to scale up in duration when mre rows show up. Raising to
-#something like an hour per million rows.
-#Note, by using a second computer, the upload can happen in parallel because Azure and Postgres are different DBs
 
 download_from_postgres<-function(
     pgcon,
@@ -172,11 +194,6 @@ download_from_postgres<-function(
   save(latest_fpds,file= file.path(path,file))
   latest_fpds
 }
-
-
-#Split year is used to avoid memory problems that may come with importing millions of rows from the new year.
-#It might also be a highly modified year (e.g. 1.5 million + rows) or for multiple years for a computer with less memory available.
-#Each month for a new year, at 560,000 or so a month, takes around a half hour.
 
 #In data_store_api, action_date and last_modified are stored as text such as
 #"2022-10-27 12:59:52", so they are cast to dates with ::date.
@@ -238,53 +255,51 @@ for (fy in 1989:current_fy){
 
 ## Upload new or changed rows to SQL server
 
+I keep encountering this error on my laptop and I don't know why. 
+Solution might be to just allow some way of recovering from an error and tracking what already went in.
+Perhaps via the dbappedn function. I could kludge it to just say what row to start on, but that annoys me.
+ I'm still hoping this will go away when I can just run it on the desktop.
+ Error: nanodbc/nanodbc.cpp:1771: 08S01
+ [Microsoft][ODBC SQL Server Driver][DBNETLIB]ConnectionRead (recv()). 
+ [Microsoft][ODBC SQL Server Driver][DBNETLIB]General network error. Check your network documentation. 
+ proc<-dbReadTable(pgcon,  name = SQL('"raw"."detached_award_2023"'))
+
+1977-2024 2024-02-08 YTD. 
+Started with 2003 at 0700
+Completion times:
+FY 2012 - 1648 Mostly empty will be quite fast.
+FY 2013 - 1648
+FY 2018 - 1651
+FY 2020 - 1729
+FY 2022 - 1817
+FY 2023 - 2045
+
+Started with 2024-Jan at 1443 
+Completion times:
+FY 2024-Jan 1630
+FY 2024-Oct 1752
+FY 2024-Nov 1932
+FY 2024-Dec 2120
+FY 2024-Feb 2337
+FY 2024-Mar 0149
+FY 2024-Apr 0411
+FY 2024-May 0623
+FY 2024-Jun 0754
+FY 2024-Jul 0952
+Restarted with 2024-Aug at 1752
+FY 2024-Aug 2129
+FY 2024-Sep 0052
+FY 2025-Jan 0209
+FY 2025-Oct 0332
+Restarted with 2024-Nov at 0604
+FY 2025-Nov 0740
+FY 2025-Dec 0914
+FY 2025-Feb 0930
+FY 2025-Mar 0954
+FY 2025-April 0955
+
+
 ```{r UploadToSQLServer}
-
-
-
-# I keep encountering this error on my lpatop and I don't know why. 
-#Solution might be to just allow some way of recovering from an error and tracking what already went in.
-#Perhaps via the dbappedn function. I could kludge it to just say what row to start on, but that annoys me.
-# I'm still hoping this will go away when I can just run it on the desktop.
-# Error: nanodbc/nanodbc.cpp:1771: 08S01
-# [Microsoft][ODBC SQL Server Driver][DBNETLIB]ConnectionRead (recv()). 
-# [Microsoft][ODBC SQL Server Driver][DBNETLIB]General network error. Check your network documentation. 
-# proc<-dbReadTable(pgcon,  name = SQL('"raw"."detached_award_2023"'))
-#1977-2024 2024-02-08 YTD. 
-
-
-#Started with 2003 at 0700
-#Completion times:
-#FY 2012 - 1648 Mostly empty will be quite fast.
-#FY 2013 - 1648
-#FY 2018 - 1651
-#FY 2020 - 1729
-#FY 2022 - 1817
-#FY 2023 - 2045
-
-#Started with 2024-Jan at 1443 
-#Completion times:
-#FY 2024-Jan 1630
-#FY 2024-Oct 1752
-#FY 2024-Nov 1932
-#FY 2024-Dec 2120
-#FY 2024-Feb 2337
-#FY 2024-Mar 0149
-#FY 2024-Apr 0411
-#FY 2024-May 0623
-#FY 2024-Jun 0754
-#FY 2024-Jul 0952
-#Restarted with 2024-Aug at 1752
-#FY 2024-Aug 2129
-#FY 2024-Sep 0052
-#FY 2025-Jan 0209
-#FY 2025-Oct 0332
-#Restarted with 2024-Nov at 0604
-#FY 2025-Nov 0740
-#FY 2025-Dec 0914
-#FY 2025-Feb 0930
-#FY 2025-Mar 0954
-#FY 2025-April 0955
 
 #Only the download files, so the loop below covers however many there are.
 file.list<-list.files(file.path(path,postgresdir), pattern="^fpds_fy_.*\\.rda$")
@@ -301,7 +316,7 @@ for (f in seq_along(file.list)){
                      PWD =pwd)
   
   load(file.path(path,postgresdir,file.list[f]))
-  #I've sometimes added an entirely empty fiscal_year folder. Remove it.
+  #I've sometimes added an entirely empty fiscal_year column Remove it.
   if("fiscal_year" %in% colnames(latest_fpds)){
     if(all(is.na(latest_fpds$fiscal_year)))
       latest_fpds<-latest_fpds[colnames(latest_fpds) !="fiscal_year"]
@@ -321,7 +336,7 @@ for (f in seq_along(file.list)){
   }
   #Date-times have two classes (POSIXct, POSIXt); keep the first so the result is a simple vector
   filecheck$importtype<-sapply(latest_fpds,function(x) class(x)[1])
-  t<-read_and_join_experiment(filecheck,"ErrorLogging_Postgres_sizetype.csv",directory="ImportAids//",skip_check_var = "varcharsize",
+  t<-read_and_join_experiment(filecheck,"ETL_Postgres_sizetype.csv",directory="ImportAids//",skip_check_var = "varcharsize",
                               path="offline")
   # t$varcharsize<-text_to_number(t$varcharsize)
   if(nrow(t %>% filter (destinationtype %in% c("varchar","nvarchar") & maxlen>varcharsize))>0){
@@ -384,9 +399,10 @@ for (f in seq_along(file.list)){
     end<-start+interval_days
     if(end>(enddate+1)) {end<-enddate+1}
     latest_fpds_filtered<-latest_fpds[action_day>=start & action_day<end, , drop=FALSE]
-    print(c("Upload Current Start:",format(start,"%Y %b %d"),"Next Start:",format(end,"%Y %b %d"), nrow(latest_fpds_filtered),format(Sys.time(), "%c")))
+    print(c("Upload Current Start:",format(start,"%Y %b %d"),"Next Start:",format(end,"%Y %b %d"), 
+            nrow(latest_fpds_filtered),format(Sys.time(), "%c")))
     dbAppendTable(conn = vmcon,
-                  name = SQL('"ErrorLogging"."source_procurement_transaction"'),
+                  name = SQL('"ETL"."source_procurement_transaction"'),
                   value = latest_fpds_filtered)  ## x is any data frame
     #https://stackoverflow.com/questions/66864660/r-dbi-sql-server-dbwritetable-truncates-rows-field-types-parameter-does-not-w
     uploaded<-uploaded+nrow(latest_fpds_filtered)
@@ -404,8 +420,8 @@ for (f in seq_along(file.list)){
 
 
 # Log Unmatched Rows
-## Download deleted row list from ErrorLogging.unmatched_contract_transaction_unique_key
-```{r Unmatched}bs
+## Download deleted row list from ETL.unmatched_contract_transaction_unique_key
+```{r Unmatched}
 #Download the deleted rows. This can be done in one batch because it is just a single column
 pgcon<-connect_postgres()
 sql<-paste0(" SELECT c.contract_transaction_unique_key
@@ -419,7 +435,7 @@ delete_fpds<-dbGetQuery(pgcon, sql)
 print(c("Download complete",nrow(delete_fpds), format(Sys.time(), "%c")))
 save(delete_fpds,file= file.path(path,"delete_fpds.rda"))
 
-##### Upload deleted row list to ErrorLogging.unmatched_contract_transaction_unique_key####
+##### Upload deleted row list to ETL.unmatched_contract_transaction_unique_key####
 # Upload deleted rows, just a small number of columns, so hopefully much faster
 delete_fpds<-as.data.frame(distinct(delete_fpds))
 interval<-100000
@@ -438,7 +454,7 @@ for (start in seq(1, nrow(delete_fpds), by=interval)){
   
   print(c("Upload Current Start:",start,"Next Start:",end+1,format(Sys.time(), "%c")))
   dbAppendTable(conn = vmcon, 
-                name = SQL('"ErrorLogging"."unmatched_contract_transaction_unique_key"'), 
+                name = SQL('"ETL"."unmatched_contract_transaction_unique_key"'), 
                 value = delete_fpds_filtered)  ## x is any data frame
   #https://stackoverflow.com/questions/66864660/r-dbi-sql-server-dbwritetable-truncates-rows-field-types-parameter-does-not-w
   # }
@@ -506,7 +522,7 @@ for (fy in 2004:2005){
   #   filecheck$maxlen[c]<-max(sapply(i[,filecheck$colname[c]],nchar),na.rm=TRUE)
   # }
   # filecheck$importtype<-sapply(i,class)
-  # t<-read_and_join_experiment(filecheck,"ErrorLogging_FAADCstage1_size.csv",directory="ImportAids//",skip_check_var = "stage1size")
+  # t<-read_and_join_experiment(filecheck,"ETL_FAADCstage1_size.csv",directory="ImportAids//",skip_check_var = "stage1size")
   # t$stage1size<-text_to_number(t$stage1size)
   # if(nrow(t %>% filter (maxlen>=stage1size))>0){
   #   t %>% filter (maxlen>=stage1size)
@@ -526,12 +542,12 @@ for (fy in 2004:2005){
     if(end>nrow(proc)) {end<-nrow(proc)}
     print(c(start,end, format(Sys.time(), "%c")))
     dbAppendTable(conn = vmcon, 
-                  name = SQL('"ErrorLogging"."detached_award_proc_unique_csis"'), 
+                  name = SQL('"ETL"."detached_award_proc_unique_csis"'), 
                   value = proc[start:end,])  ## x is any data frame
     #https://stackoverflow.com/questions/66864660/r-dbi-sql-server-dbwritetable-truncates-rows-field-types-parameter-does-not-w
     # values <- DBI::sqlAppendTable(
     #   vmcon = vmcon,
-    #   table = Id(database = "CSIS360", schema = "ErrorLogging", table = "FPDSstage1"),
+    #   table = Id(database = "CSIS360", schema = "ETL", table = "FPDSstage1"),
     #   values = i[start:end,])
     # DBI::dbExecute(conn = vmcon, values)
   }
@@ -540,22 +556,5 @@ for (fy in 2004:2005){
   #formal disconnection is required.
   dbDisconnect(vmcon)
 }
-
-
-#https://stackoverflow.com/questions/14334840/how-to-insert-a-dataframe-into-a-sql-server-table
-#https://stackoverflow.com/questions/54692733/how-to-insert-r-dataframe-into-existing-table-in-sql-server
-#https://stackoverflow.com/questions/1402001/ms-sql-bulk-insert-with-rodbc/42489082#42489082
-
-
-#https://usaspending-help.zendesk.com/hc/en-us/community/posts/360033231714-Unique-Transaction-Keys-Added-to-Contract-and-Financial-Assistance-Downloads-
-# The following Unique Transaction IDs have been added to the downloads across USAspending.gov. 
-# 
-# 1. For Contract Award records:
-#   
-#   A concatenation of agencyID, parent_award_agency_id, award_id_piid, modification_number, parent_award_id, and transaction_number, with a single underscore ('_') character inserted in between each. If a field is blank, it is recorded as "-NONE-". agencyID is an FPDS field that captures the SubTier Agency that submitted the transaction to FPDS (often distinct from the awarding agency). These same six fields are part of the unique key for contract awards in FPDS.
-
-# 3. Contract IDV Award records:
-  
-# The same format as Contract Award is used, but only agencyID, award_id_piid, and modification_number are filled in, even if additional fields in the key are present in the IDV record; the rest of the fields are recorded as "- NONE-" for unique key purposes, even when present. This follows the unique key model for contract IDVs in FPDS.
-
 ```
+
