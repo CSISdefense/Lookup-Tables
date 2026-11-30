@@ -87,12 +87,15 @@ ctu_sql<-paste("select fiscal_year,",
                 "contract_transaction_unique_key,",
                 "csistransactionid,",
                 "last_modified_date,",  #This comma was missing, which turned the next line into an alias
+                #When USAspending first loaded and last rewrote the row; used by the quick sync below
+                "created_at,",
+                "updated_at,",
                "total_outlayed_amount_for_overall_award",
                 "FROM contract.FPDS",
                 "ORDER BY fiscal_year, contract_transaction_unique_key",
                 collapse=" ")
 
-print(c("CTU upload start", nrow(sql_fpds), format(Sys.time(), "%c")))
+print(c("CTU download start", format(Sys.time(), "%c")))
 sql_fpds<-dbGetQuery(con,  ctu_sql)
 print(c("CTU download end", nrow(sql_fpds), format(Sys.time(), "%c")))
 
@@ -206,7 +209,29 @@ pgcon<-connect_postgres()
 #into the next year. This matches the fiscal year calculation in the SQL query.
 current_fy<-year(Sys.Date() %m+% months(3))
 
-for (fy in 1989:current_fy){
+#Quick mode reads only rows USAspending changed since the newest updated_at already in
+#SQL Server, using Postgres's index on updated_at. Set incremental<-FALSE for a full check
+#of every row (much slower, but catches rows a past upload missed).
+incremental<-TRUE
+if(incremental & all(is.na(sql_fpds$updated_at)))
+  stop("Contract.FPDS has no updated_at values yet; run once with incremental<-FALSE")
+high_water<-max(sql_fpds$updated_at, na.rm=TRUE)
+#Quick runs go in their own dated folder, so the upload loop below (which takes every
+#fpds_fy_*.rda in postgresdir) doesn't also re-upload files from earlier full runs.
+if(incremental){
+  postgresdir<-paste0(postgresdir,"_updated_",format(Sys.Date(),"%Y_%m_%d"))
+  dir.create(file.path(path,postgresdir), showWarnings=FALSE)
+}
+#%OS6 keeps microseconds, so rows changed within the same second aren't missed or repeated
+high_water_sql<-format(high_water,"%Y-%m-%d %H:%M:%OS6")
+print(c("Rows updated in USAspending after", high_water_sql))
+#Check the size first: a USAspending bulk reload can rewrite millions of unchanged rows.
+if(incremental)
+  print(dbGetQuery(pgcon, paste0("select count(*) from raw.source_procurement_transaction ",
+                                 "where updated_at > '", high_water_sql, "'")))
+first_fy<-1989  #change to resume a full run part way through
+
+for (fy in first_fy:current_fy){
   #New rows are missing from the CTU list; modified rows were changed in USAspending after the
   #last_modified_date recorded in SQL Server. lower() matches keys the same way SQL Server's
   #case-insensitive collation does, and is used the same way in the deleted-row query below.
@@ -217,7 +242,11 @@ for (fy in 1989:current_fy){
   #Older SQL Server rows had their last_modified time dropped (they show midnight), so those
   #are compared by day; rows with a real time are compared to the second. RPostgres stores
   #the CTU list's date-times in UTC, so ::timestamp gives back the SQL Server clock time.
+  #p.updated_at > c.updated_at catches rows USAspending rewrote even though FPDS's
+  #last_modified didn't change. If c.updated_at is empty, the comparison is NULL, which
+  #counts as not true, so the last_modified checks still decide for those rows.
   sql<-paste0(sql,"WHERE (c.contract_transaction_unique_key is null or ",
+              "p.updated_at > c.updated_at or ",
               "(c.last_modified_date::time <> '00:00:00' and ",
               " p.last_modified::timestamp > c.last_modified_date::timestamp) or ",
               "(c.last_modified_date::time =  '00:00:00' and ",
@@ -225,13 +254,16 @@ for (fy in 1989:current_fy){
   #Previously last_modified_date wasn't properly imported, so this used a kludge
   #(lm.t_date > ad.t_date and ad.fiscal_year>2023). If SQL Server's last_modified_date is still
   #unreliable, far more rows will download than expected; check nrow() on the first month.
+  if(incremental)
+    sql<-paste0(sql,"p.updated_at > '",high_water_sql,"' and ")
 
-  if(fy >= 2024){#FY2024 and later are broken up into one month at a time.
+  #In quick mode each year returns few rows, so the monthly split isn't needed.
+  if(fy >= 2024 & !incremental){#FY2024 and later are broken up into one month at a time.
     sql<-paste0(sql,fy_sql," = ",fy," and ")
     for (i in 1:12){
     download_from_postgres( pgcon,
                             paste0(sql,"extract(month from p.action_date::date) =",i," ;"),
-                            paste0(fy, " month ", i),,
+                            paste0(fy, " month ", i),
                             file.path(path,postgresdir),
                             file=paste0("fpds_fy_",fy,"_",i,".rda"))
     }
@@ -251,6 +283,21 @@ for (fy in 1989:current_fy){
                             file=paste0("fpds_fy_",fy,".rda"))
   }
 }
+```
+
+## Find rows a past upload missed
+Quick mode only looks forward from the high-water mark, so it won't catch older rows that never reached SQL Server (for example, ones skipped by earlier upload bugs). A row Postgres created before the high-water mark that isn't in SQL Server was missed. This reads the whole table once, so run it occasionally rather than every sync. For any fiscal year it lists, run a full sync of that year (incremental<-FALSE with first_fy and the loop set to that year).
+
+```{r FindMissedRows}
+missed_sql<-paste0("SELECT ", fy_sql, " AS fiscal_year, count(*) AS missing_rows
+   FROM raw.source_procurement_transaction p
+   LEFT OUTER JOIN helper.contract_fpds_ctu_list c
+   on lower(p.detached_award_proc_unique)=lower(c.contract_transaction_unique_key)
+   WHERE c.contract_transaction_unique_key is null
+     and p.created_at <= '", high_water_sql, "'
+   GROUP BY 1 ORDER BY 1")
+missed<-dbGetQuery(pgcon, missed_sql)
+missed
 ```
 
 ## Upload new or changed rows to SQL server
