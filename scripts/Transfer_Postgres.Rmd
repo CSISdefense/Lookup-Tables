@@ -12,10 +12,6 @@ https://www.postgresql.org/
 This should hopefully not be routinely necessary because monthly delta files are much faster.
 
 ```{r setup, include=FALSE}
-
-
-
-
 library(dplyr)
 library(tidyr)
 library(tidyverse)
@@ -27,7 +23,22 @@ library(RPostgres)
 library(askpass)
 library(DBI)
 source("..//scripts//SQLimportTools.r")
+
 path=".."
+
+if(dir.exists("C:\\Users\\grego\\Repositories\\USAspending-local\\")){
+  path<-"C:\\Users\\grego\\Repositories\\USAspending-local\\"
+} else if(dir.exists("D:\\Users\\Greg\\Repositories\\USAspending-local\\")) {
+  path<-"D:\\Users\\Greg\\Repositories\\USAspending-local\\"
+} else if(dir.exists("F:\\Users\\Greg\\Repositories\\USAspending-local\\")) {
+  path<-"F:\\Users\\Greg\\Repositories\\USAspending-local\\"
+} else if(dir.exists("C:\\Users\\grego\\Repos\\USAspending-local\\")) {
+  path<-"C:\\Users\\grego\\Repos\\USAspending-local\\"
+} else{
+  stop("USAspending-local dir location unknown")
+}
+postgresdir<-"Postgres_2026_10_06"
+
 ```
 
 
@@ -39,7 +50,7 @@ Lookup_Tables/SQL/postgres_exploration.sql
 11:20 pm import start
 file downloaded by 12:04
 
-```{r saveCTU}
+```{r saveMSS_CTU}
 if(!exists("login"))
   login<-askpass("Please enter the login account")
 if(!exists("pwd"))
@@ -63,8 +74,9 @@ ctu_sql<-paste("select fiscal_year,",
                 "ORDER BY fiscal_year, contract_transaction_unique_key",
                 collapse=" ")
 
-
+print(c("CTU upload start", nrow(sql_fpds), format(Sys.time(), "%c")))
 sql_fpds<-dbGetQuery(con,  ctu_sql)
+print(c("CTU download end", nrow(sql_fpds), format(Sys.time(), "%c")))
 
 #odbc returns datetime2 as a date-time (POSIXct), keeping the time, so no conversion is needed.
 #odbc reads it as UTC by default, so the clock time is unchanged.
@@ -79,10 +91,7 @@ save(sql_fpds,file=file.path("..","..","USAspending-local",paste("contract_fpds_
 ```
 
 ## Upload SQL Server to Postgres
-
-```{r}
-
-
+```{r upload_MSS_ctu_to_PostGres}
 #Download was way faster than I expected. Took roughly 2m for 4.9m rows. 
 # 3 minutes per 10k rows, so about 3h18m for 6.6m rows.
 #6,665,969 row, started 23:03:31, finished 0:23:54
@@ -111,21 +120,8 @@ connect_postgres<-function(){
 pgcon<-connect_postgres()
 
 
-if(dir.exists("C:\\Users\\grego\\Repositories\\USAspending-local\\")){
-  path<-"C:\\Users\\grego\\Repositories\\USAspending-local\\"
-} else if(dir.exists("D:\\Users\\Greg\\Repositories\\USAspending-local\\")) {
-  path<-"D:\\Users\\Greg\\Repositories\\USAspending-local\\"
-} else if(dir.exists("F:\\Users\\Greg\\Repositories\\USAspending-local\\")) {
-  path<-"F:\\Users\\Greg\\Repositories\\USAspending-local\\"
-} else if(dir.exists("C:\\Users\\grego\\Repos\\USAspending-local\\")) {
-  path<-"C:\\Users\\grego\\Repos\\USAspending-local\\"
-} else{
-  stop("USAspending-local dir location unknown")
-}
-postgresdir<-"Postgres_2026_10_06"
 
 #### Upload contract_fpds_ctu list to Postgres database #####
-
 
 #Load the most recent CTU list saved by the saveCTU chunk above, unless it is still in memory.
 #The file names end in yyyy_mm_dd, so sorting them alphabetically puts the newest last.
@@ -151,7 +147,7 @@ dbExecute(pgcon, "ANALYZE helper.contract_fpds_ctu_list")
 print(c("CTU upload complete", format(Sys.time(), "%c")))
 ```
 
-#Transfer New or Modified Rows #
+#Transfer New or Modified Rows 
 ## Download new or changed rows from Postgres database
 
 ```{r TransferRows}
@@ -181,14 +177,19 @@ download_from_postgres<-function(
 #Split year is used to avoid memory problems that may come with importing millions of rows from the new year.
 #It might also be a highly modified year (e.g. 1.5 million + rows) or for multiple years for a computer with less memory available.
 #Each month for a new year, at 560,000 or so a month, takes around a half hour.
-split_year<-c(2024,2025,2026)
+
 #In data_store_api, action_date and last_modified are stored as text such as
 #"2022-10-27 12:59:52", so they are cast to dates with ::date.
 #The fiscal year is calculated directly (adding 3 months moves October-December into the next
 #calendar year), which replaces the joins to helper.date_list.
 fy_sql<-"extract(year from p.action_date::date + interval '3 months')"
 pgcon<-connect_postgres()
-for (fy in split_year){
+
+#Fiscal years start in October, so adding 3 months to today's date moves Oct-Dec
+#into the next year. This matches the fiscal year calculation in the SQL query.
+current_fy<-year(Sys.Date() %m+% months(3))
+
+for (fy in 1989:current_fy){
   #New rows are missing from the CTU list; modified rows were changed in USAspending after the
   #last_modified_date recorded in SQL Server. lower() matches keys the same way SQL Server's
   #case-insensitive collation does, and is used the same way in the deleted-row query below.
@@ -208,23 +209,23 @@ for (fy in split_year){
   #(lm.t_date > ad.t_date and ad.fiscal_year>2023). If SQL Server's last_modified_date is still
   #unreliable, far more rows will download than expected; check nrow() on the first month.
 
-  if(fy %in% split_year){
+  if(fy >= 2024){#FY2024 and later are broken up into one month at a time.
     sql<-paste0(sql,fy_sql," = ",fy," and ")
     for (i in 1:12){
     download_from_postgres( pgcon,
                             paste0(sql,"extract(month from p.action_date::date) =",i," ;"),
-                            fy+(i/100),
+                            paste0(fy, " month ", i),,
                             file.path(path,postgresdir),
                             file=paste0("fpds_fy_",fy,"_",i,".rda"))
     }
-  } else if(fy==1989 ){
+  } else if(fy==1989 ){#All years prior to 1989 are lumped into one query.
     sql<-paste0(sql,fy_sql," <= ",fy,";")
     download_from_postgres( pgcon,
                             sql,
                             fy,
                             file.path(path,postgresdir),
                             file=paste0("fpds_fy_",fy,"and_before.rda"))
-  } else {
+  } else {#The remaining years 1990-2023 are downloaded one fiscal year a time.
     sql<-paste0(sql,fy_sql," = ",fy,";")
     download_from_postgres( pgcon,
                             sql,
