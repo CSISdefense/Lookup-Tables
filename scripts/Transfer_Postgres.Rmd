@@ -62,12 +62,15 @@ postgresdir<-"Postgres_2026_10_06"
 
 # Prepare Postgres
 ## Download SqlServer contract_transaction_unique_key (CTU) values
-Save a complete download of current CTU values. This can be done in
-Lookup_Tables/SQL/postgres_exploration.sql 
+In the December 2026 107.96M rows were downloaded in 6h32m.  This is a larger number than the number up loaded because entries from the DD350s in 1990-1999 are not included in the upload.  
+
 
 11:20 pm import start
 file downloaded by 12:04
 
+Switching to created_at and updated_at significantly slowed download. I am guesing I may need to include them in an index somewhere.
+[1] "CTU download start"       "Mon Nov 30 01:12:49 2026"
+[1] "CTU download end"         "107964620"                "Mon Nov 30 07:44:50 2026"
 ```{r saveMSS_CTU}
 if(!exists("login"))
   login<-askpass("Please enter the login account")
@@ -88,8 +91,9 @@ ctu_sql<-paste("select fiscal_year,",
                 "csistransactionid,",
                 "last_modified_date,", 
                 "created_at,",
-                "updated_at,",
+                "updated_at",  #no comma: last column before FROM
                 "FROM contract.FPDS",
+                "WHERE contract_transaction_unique_key is not null",  #WHERE must come before ORDER BY
                 "ORDER BY fiscal_year, contract_transaction_unique_key",
                 collapse=" ")
 
@@ -97,8 +101,8 @@ print(c("CTU download start", format(Sys.time(), "%c")))
 sql_fpds<-dbGetQuery(con,  ctu_sql)
 print(c("CTU download end", nrow(sql_fpds), format(Sys.time(), "%c")))
 
-#odbc returns datetime2 as a date-time (POSIXct), keeping the time, so no conversion is needed.
-#odbc reads it as UTC by default, so the clock time is unchanged.
+#The legacy "SQL Server" driver doesn't recognize datetime2, so these columns arrive as text
+#such as "2024-02-08 13:45:12.1234567". They're converted to date-times in the next chunk.
 
 sql_fpds<-sql_fpds %>% filter(contract_transaction_unique_key!="NULL" &
                                 !is.na(contract_transaction_unique_key))
@@ -110,14 +114,10 @@ save(sql_fpds,file=file.path("..","..","USAspending-local",paste("contract_fpds_
 ```
 
 ## Upload SQL Server to Postgres
+In the December 2026 run, uploading 105.5M rows took about 6h15m, or about 16.8M rows per hour.
+
 ```{r upload_MSS_ctu_to_PostGres}
-#Download was way faster than I expected. Took roughly 2m for 4.9m rows. 
-# 3 minutes per 10k rows, so about 3h18m for 6.6m rows.
-#6,665,969 row, started 23:03:31, finished 0:23:54
-#This suggests an entire file in around 3d4h (not counting download time)
-#But this is just 11 of the fields. 
-# 2017 4912947 started 08:07, finished 11:08
-# 2018 5618756 started 11:08, finished 14:05
+
 if(!exists("pgpwd"))
   pgpwd<-askpass("Please enter the Postgres root account password")
 if(!exists("login"))
@@ -138,8 +138,6 @@ connect_postgres<-function(){
 }
 pgcon<-connect_postgres()
 
-
-
 #### Upload contract_fpds_ctu list to Postgres database #####
 
 #Load the most recent CTU list saved by the saveCTU chunk above, unless it is still in memory.
@@ -148,6 +146,16 @@ if(!exists("sql_fpds")){
   ctu_files<-list.files(path, pattern="^contract_fpds_ctu_list_.*\\.rda$")
   print(c("Loading", max(ctu_files)))
   load(file.path(path, max(ctu_files)))
+}
+#Convert the SQL Server date-time text to date-times, keeping the time. UTC means no time zone
+#shift. Without this, max(updated_at) is text and format() fails with "invalid 'trim' argument".
+for (c in c("last_modified_date","created_at","updated_at")){
+  if(is.character(sql_fpds[[c]])){
+    newval<-ymd_hms(sql_fpds[[c]], truncated=3, tz="UTC", quiet=TRUE)
+    if(any(!is.na(sql_fpds[[c]]) & is.na(newval)))
+      stop(paste("Conversion to date-time failed for",c))
+    sql_fpds[[c]]<-newval
+  }
 }
 
 #Previously took roughly 24 hours with dbAppendTable over odbc. dbWriteTable through RPostgres
@@ -179,7 +187,6 @@ Split year is used to avoid memory problems that may come with importing million
 In my November 29 restart, which due to a mistake on my end began with 2024, the split monthly runs are taking roughly 40 minutes per 20k download, seemingly slower than the one hour per million row mentioned above.  I'm not sure if that reflects out of date information above.
 
 ```{r TransferRows}
-
 
 download_from_postgres<-function(
     pgcon,
