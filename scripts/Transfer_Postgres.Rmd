@@ -147,14 +147,24 @@ if(!exists("sql_fpds")){
   print(c("Loading", max(ctu_files)))
   load(file.path(path, max(ctu_files)))
 }
-#The SQL Server dates (last_modified_date, created_at, updated_at) arrive as text such as
-#"2024-02-08 13:45:12.1234567" and are deliberately uploaded to Postgres as text. R stores
-#date-times as floating-point seconds, which shifts about half of all values by a microsecond;
-#that would make p.updated_at > c.updated_at true for rows that haven't changed. The download
-#query converts them with ::timestamp instead, which is exact.
+#### Check the SQL Server dates before uploading #####
+#They arrive as text such as "2024-02-08 13:45:12.1234567". Each must be a real date-time, or
+#blank. The check runs before the long upload, so a bad value stops the chunk in minutes, not hours.
+date_cols<-c("last_modified_date","created_at","updated_at")
+for (c in date_cols){
+  if(!is.character(sql_fpds[[c]]))
+    stop(paste(c,"should be text from SQL Server; reload the CTU list with saveMSS_CTU"))
+  sql_fpds[[c]][sql_fpds[[c]]==""]<-NA   #blank text becomes a proper missing value
+  #ymd_hms is used here only to test validity; the stored value stays as the original text
+  bad<-!is.na(sql_fpds[[c]]) & is.na(ymd_hms(sql_fpds[[c]], truncated=3, quiet=TRUE))
+  if(any(bad)){
+    print(head(sql_fpds[bad, c("contract_transaction_unique_key", c)]))
+    stop(paste(sum(bad),"values in",c,"are not valid date-times"))
+  }
+}
 
 #Previously took roughly 24 hours with dbAppendTable over odbc. dbWriteTable through RPostgres
-#sends the whole table with a single bulk COPY, so this should take minutes.
+#sends the whole table with a single bulk COPY.
 #overwrite=TRUE replaces the previous list, so there is no need to empty the table first.
 print(c("CTU upload start", nrow(sql_fpds), format(Sys.time(), "%c")))
 dbExecute(pgcon, "CREATE SCHEMA IF NOT EXISTS helper")
@@ -162,6 +172,16 @@ dbWriteTable(pgcon,
              Id(schema = "helper", table = "contract_fpds_ctu_list"),
              as.data.frame(sql_fpds),
              overwrite = TRUE)
+
+#### Convert the dates to timestamps inside Postgres #####
+#Postgres reads the text exactly. R would store the values as floating-point seconds, which
+#shifts about half of them by a microsecond. All three columns change in one pass over the table.
+print(c("Date conversion start", format(Sys.time(), "%c")))
+dbExecute(pgcon, paste(
+  "ALTER TABLE helper.contract_fpds_ctu_list",
+  paste0("ALTER COLUMN ", date_cols, " TYPE timestamp USING ", date_cols, "::timestamp",
+         collapse=", ")))
+
 #Index the key on the same lower() expression the joins below use, then refresh statistics
 #so the query planner knows how big the table is.
 dbExecute(pgcon, "CREATE INDEX ON helper.contract_fpds_ctu_list (lower(contract_transaction_unique_key))")
