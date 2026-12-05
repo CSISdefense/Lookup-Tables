@@ -212,6 +212,9 @@ download_from_postgres<-function(
   print(c("Download start",fy, format(Sys.time(), "%c")))
   latest_fpds<-dbGetQuery(pgcon, sql)
   print(c("Download complete",fy,nrow(latest_fpds), format(Sys.time(), "%c")))
+  #Drop the staging table's section columns so the columns match ErrorLogging's table
+  latest_fpds$sync_fy<-NULL
+  latest_fpds$sync_month<-NULL
   if(nrow(latest_fpds)==0)     
     return(latest_fpds)
   save(latest_fpds,file= file.path(path,file))
@@ -255,61 +258,88 @@ print(c("Rows updated in USAspending after", high_water_sql))
 if(incremental)
   print(dbGetQuery(pgcon, paste0("select count(*) from raw.source_procurement_transaction ",
                                  "where updated_at > '", high_water_sql, "'")))
-first_fy<-1989  #change to resume a full run part way through
-
-for (fy in first_fy:current_fy){
+#### Find every new or changed row in one pass #####
+#Each section used to query the 217 GB table directly, and since a fiscal year's rows are
+#scattered across the whole table (on a hard disk), every section meant reading all of it.
+#Instead, one pass saves the rows to sync, with their fiscal year and month, in a small
+#staging table; each section then downloads from that.
+#Set rebuild_staging<-FALSE to resume downloads after a crash without redoing the pass.
+rebuild_staging<-TRUE
+if(rebuild_staging){
   #New rows are missing from the CTU list; modified rows were changed in USAspending after the
   #last_modified_date recorded in SQL Server. lower() matches keys the same way SQL Server's
   #case-insensitive collation does, and is used the same way in the deleted-row query below.
-  sql<-paste0(" SELECT p.*
+  sql<-paste0(" CREATE TABLE helper.rows_to_sync AS
+   SELECT p.*,
+     ",fy_sql,"::int AS sync_fy,
+     extract(month from p.action_date::date)::int AS sync_month
    FROM raw.source_procurement_transaction p
    LEFT OUTER JOIN helper.contract_fpds_ctu_list c
    on lower(p.detached_award_proc_unique)=lower(c.contract_transaction_unique_key) ")
   #Older SQL Server rows had their last_modified time dropped (they show midnight), so those
-  #are compared by day; rows with a real time are compared to the second. RPostgres stores
-  #the CTU list's date-times in UTC, so ::timestamp gives back the SQL Server clock time.
+  #are compared by day; rows with a real time are compared to the second. The CTU list's
+  #dates are already timestamps (converted after upload); p.last_modified is text, so only it
+  #needs ::timestamp.
   #p.updated_at > c.updated_at catches rows USAspending rewrote even though FPDS's
   #last_modified didn't change. If c.updated_at is empty, the comparison is NULL, which
   #counts as not true, so the last_modified checks still decide for those rows.
   sql<-paste0(sql,"WHERE (c.contract_transaction_unique_key is null or ",
-              #The CTU list's dates are stored as text, so each is converted with ::timestamp
-              "p.updated_at > c.updated_at::timestamp or ",
-              "(c.last_modified_date::timestamp::time <> '00:00:00' and ",
-              " p.last_modified::timestamp > c.last_modified_date::timestamp) or ",
-              "(c.last_modified_date::timestamp::time =  '00:00:00' and ",
-              " p.last_modified::date > c.last_modified_date::timestamp::date)) and ")
+              "p.updated_at > c.updated_at or ",
+              "(c.last_modified_date::time <> '00:00:00' and ",
+              " p.last_modified::timestamp > c.last_modified_date) or ",
+              "(c.last_modified_date::time =  '00:00:00' and ",
+              " p.last_modified::date > c.last_modified_date::date))")
   #Previously last_modified_date wasn't properly imported, so this used a kludge
   #(lm.t_date > ad.t_date and ad.fiscal_year>2023). If SQL Server's last_modified_date is still
-  #unreliable, far more rows will download than expected; check nrow() on the first month.
+  #unreliable, far more rows will be selected than expected; check the counts printed below.
+  #In quick mode, Postgres's updated_at index means only recent rows are read at all.
   if(incremental)
-    sql<-paste0(sql,"p.updated_at > '",high_water_sql,"' and ")
+    sql<-paste0(sql," and p.updated_at > '",high_water_sql,"'")
 
+  print(c("Staging pass start", format(Sys.time(), "%c")))
+  dbExecute(pgcon, "DROP TABLE IF EXISTS helper.rows_to_sync")
+  dbExecute(pgcon, sql)
+  dbExecute(pgcon, "CREATE INDEX ON helper.rows_to_sync (sync_fy, sync_month)")
+  dbExecute(pgcon, "ANALYZE helper.rows_to_sync")
+  print(c("Staging pass complete", format(Sys.time(), "%c")))
+}
+#Rows to download by fiscal year. Check these before downloading: a USAspending bulk reload
+#or an unreliable last_modified_date shows up here as unexpectedly large counts.
+sync_counts<-dbGetQuery(pgcon, "SELECT sync_fy, count(*) AS rows_to_sync
+                                FROM helper.rows_to_sync GROUP BY 1 ORDER BY 1")
+print(sync_counts)
+
+#### Download each section from the staging table #####
+first_fy<-1989  #change to resume part way through
+for (fy in first_fy:current_fy){
+  sql<-"SELECT * FROM helper.rows_to_sync WHERE "
   #In quick mode each year returns few rows, so the monthly split isn't needed.
   if(fy >= 2024 & !incremental){#FY2024 and later are broken up into one month at a time.
-    sql<-paste0(sql,fy_sql," = ",fy," and ")
     for (i in 1:12){
     download_from_postgres( pgcon,
-                            paste0(sql,"extract(month from p.action_date::date) =",i," ;"),
+                            paste0(sql,"sync_fy = ",fy," and sync_month = ",i,";"),
                             paste0(fy, " month ", i),
                             file.path(path,postgresdir),
                             file=paste0("fpds_fy_",fy,"_",i,".rda"))
     }
   } else if(fy==1989 ){#All years prior to 1989 are lumped into one query.
-    sql<-paste0(sql,fy_sql," <= ",fy,";")
     download_from_postgres( pgcon,
-                            sql,
+                            paste0(sql,"sync_fy <= ",fy,";"),
                             fy,
                             file.path(path,postgresdir),
                             file=paste0("fpds_fy_",fy,"and_before.rda"))
-  } else {#The remaining years 1990-2023 are downloaded one fiscal year a time.
-    sql<-paste0(sql,fy_sql," = ",fy,";")
+  } else {#The remaining years are downloaded one fiscal year a time.
     download_from_postgres( pgcon,
-                            sql,
+                            paste0(sql,"sync_fy = ",fy,";"),
                             fy,
                             file.path(path,postgresdir),
                             file=paste0("fpds_fy_",fy,".rda"))
   }
 }
+#Rows with no usable action_date have no sync_fy and would never be downloaded above.
+no_fy<-dbGetQuery(pgcon, "SELECT count(*) AS n FROM helper.rows_to_sync WHERE sync_fy IS NULL")$n
+if(no_fy>0)
+  warning(paste(no_fy,"rows to sync have no action_date and were not downloaded"))
 ```
 
 ## Find rows a past upload missed
