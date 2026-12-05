@@ -79,7 +79,7 @@ if(!exists("pwd"))
 
 
 con <- dbConnect(odbc(),
-                 Driver = "SQL Server",
+                 Driver = "ODBC Driver 18 for SQL Server",
                  Server = "vmsqldiig.database.windows.net",
                  Database = "CSIS360",
                  UID = login,
@@ -147,16 +147,11 @@ if(!exists("sql_fpds")){
   print(c("Loading", max(ctu_files)))
   load(file.path(path, max(ctu_files)))
 }
-#Convert the SQL Server date-time text to date-times, keeping the time. UTC means no time zone
-#shift. Without this, max(updated_at) is text and format() fails with "invalid 'trim' argument".
-for (c in c("last_modified_date","created_at","updated_at")){
-  if(is.character(sql_fpds[[c]])){
-    newval<-ymd_hms(sql_fpds[[c]], truncated=3, tz="UTC", quiet=TRUE)
-    if(any(!is.na(sql_fpds[[c]]) & is.na(newval)))
-      stop(paste("Conversion to date-time failed for",c))
-    sql_fpds[[c]]<-newval
-  }
-}
+#The SQL Server dates (last_modified_date, created_at, updated_at) arrive as text such as
+#"2024-02-08 13:45:12.1234567" and are deliberately uploaded to Postgres as text. R stores
+#date-times as floating-point seconds, which shifts about half of all values by a microsecond;
+#that would make p.updated_at > c.updated_at true for rows that haven't changed. The download
+#query converts them with ::timestamp instead, which is exact.
 
 #Previously took roughly 24 hours with dbAppendTable over odbc. dbWriteTable through RPostgres
 #sends the whole table with a single bulk COPY, so this should take minutes.
@@ -220,6 +215,7 @@ current_fy<-year(Sys.Date() %m+% months(3))
 incremental<-TRUE
 if(incremental & all(is.na(sql_fpds$updated_at)))
   stop("Contract.FPDS has no updated_at values yet; run once with incremental<-FALSE")
+#The text form "yyyy-mm-dd hh:mm:ss.fffffff" sorts in date order, so max() on the text works.
 high_water<-max(sql_fpds$updated_at, na.rm=TRUE)
 #Quick runs go in their own dated folder, so the upload loop below (which takes every
 #fpds_fy_*.rda in postgresdir) doesn't also re-upload files from earlier full runs.
@@ -227,8 +223,13 @@ if(incremental){
   postgresdir<-paste0(postgresdir,"_updated_",format(Sys.Date(),"%Y_%m_%d"))
   dir.create(file.path(path,postgresdir), showWarnings=FALSE)
 }
-#%OS6 keeps microseconds, so rows changed within the same second aren't missed or repeated
-high_water_sql<-format(high_water,"%Y-%m-%d %H:%M:%OS6")
+#Pass the text straight to Postgres, which reads all the fractional digits exactly. An older
+#saved CTU list may hold date-times instead; %OS6 then writes them with microseconds.
+if(is.character(high_water)){
+  high_water_sql<-high_water
+} else {
+  high_water_sql<-format(high_water,"%Y-%m-%d %H:%M:%OS6")
+}
 print(c("Rows updated in USAspending after", high_water_sql))
 #Check the size first: a USAspending bulk reload can rewrite millions of unchanged rows.
 if(incremental)
@@ -251,11 +252,12 @@ for (fy in first_fy:current_fy){
   #last_modified didn't change. If c.updated_at is empty, the comparison is NULL, which
   #counts as not true, so the last_modified checks still decide for those rows.
   sql<-paste0(sql,"WHERE (c.contract_transaction_unique_key is null or ",
-              "p.updated_at > c.updated_at or ",
-              "(c.last_modified_date::time <> '00:00:00' and ",
+              #The CTU list's dates are stored as text, so each is converted with ::timestamp
+              "p.updated_at > c.updated_at::timestamp or ",
+              "(c.last_modified_date::timestamp::time <> '00:00:00' and ",
               " p.last_modified::timestamp > c.last_modified_date::timestamp) or ",
-              "(c.last_modified_date::time =  '00:00:00' and ",
-              " p.last_modified::date > c.last_modified_date::date)) and ")
+              "(c.last_modified_date::timestamp::time =  '00:00:00' and ",
+              " p.last_modified::date > c.last_modified_date::timestamp::date)) and ")
   #Previously last_modified_date wasn't properly imported, so this used a kludge
   #(lm.t_date > ad.t_date and ad.fiscal_year>2023). If SQL Server's last_modified_date is still
   #unreliable, far more rows will download than expected; check nrow() on the first month.
