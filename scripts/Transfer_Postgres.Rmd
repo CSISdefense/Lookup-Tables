@@ -210,8 +210,12 @@ download_from_postgres<-function(
     path,
     file){
   print(c("Download start",fy, format(Sys.time(), "%c")))
+  started<-Sys.time()
   latest_fpds<-dbGetQuery(pgcon, sql)
-  print(c("Download complete",fy,nrow(latest_fpds), format(Sys.time(), "%c")))
+  minutes<-as.numeric(difftime(Sys.time(), started, units="mins"))
+  print(c("Download complete",fy,nrow(latest_fpds), format(Sys.time(), "%c"),
+          sprintf("%.1f min", minutes),
+          sprintf("%.0f rows/min", nrow(latest_fpds)/max(minutes, 0.01))))
   #Drop the staging table's section columns so the columns match ErrorLogging's table
   latest_fpds$sync_fy<-NULL
   latest_fpds$sync_month<-NULL
@@ -304,7 +308,12 @@ if(rebuild_staging){
   print(c("Staging pass start", format(Sys.time(), "%c")))
   dbExecute(pgcon, "DROP TABLE IF EXISTS helper.rows_to_sync")
   dbExecute(pgcon, sql)
-  dbExecute(pgcon, "CREATE INDEX ON helper.rows_to_sync (sync_fy, sync_month)")
+  dbExecute(pgcon, "CREATE INDEX rows_to_sync_fy_month_idx ON helper.rows_to_sync (sync_fy, sync_month)")
+  print(c("Staging rows written; grouping by year and month", format(Sys.time(), "%c")))
+  #CLUSTER rewrites the table in index order, so each year's and month's rows sit together.
+  #Without it a section's rows are scattered through the table, and on the hard disk each
+  #section took 14-35 minutes; together, each section is one short read.
+  dbExecute(pgcon, "CLUSTER helper.rows_to_sync USING rows_to_sync_fy_month_idx")
   dbExecute(pgcon, "ANALYZE helper.rows_to_sync")
   print(c("Staging pass complete", format(Sys.time(), "%c")))
   dbExecute(pgcon, "RESET work_mem")   #back to the default for the downloads
@@ -317,30 +326,51 @@ print(sync_counts)
 
 #### Download each section from the staging table #####
 first_fy<-1989  #change to resume part way through
+
+#List every section first, so progress can be shown as "section k of n".
+#Each row: the WHERE condition, a label for the output, and the file name.
+sections<-NULL
 for (fy in first_fy:current_fy){
-  sql<-"SELECT * FROM helper.rows_to_sync WHERE "
   #In quick mode each year returns few rows, so the monthly split isn't needed.
   if(fy >= 2024 & !incremental){#FY2024 and later are broken up into one month at a time.
-    for (i in 1:12){
-    download_from_postgres( pgcon,
-                            paste0(sql,"sync_fy = ",fy," and sync_month = ",i,";"),
-                            paste0(fy, " month ", i),
-                            file.path(path,postgresdir),
-                            file=paste0("fpds_fy_",fy,"_",i,".rda"))
-    }
+    sections<-rbind(sections, data.frame(
+      where=paste0("sync_fy = ",fy," and sync_month = ",1:12),
+      label=paste0(fy, " month ", 1:12, " of 12"),
+      file=paste0("fpds_fy_",fy,"_",1:12,".rda")))
   } else if(fy==1989 ){#All years prior to 1989 are lumped into one query.
-    download_from_postgres( pgcon,
-                            paste0(sql,"sync_fy <= ",fy,";"),
-                            fy,
-                            file.path(path,postgresdir),
-                            file=paste0("fpds_fy_",fy,"and_before.rda"))
+    sections<-rbind(sections, data.frame(where=paste0("sync_fy <= ",fy), label=fy,
+                                         file=paste0("fpds_fy_",fy,"and_before.rda")))
   } else {#The remaining years are downloaded one fiscal year a time.
-    download_from_postgres( pgcon,
-                            paste0(sql,"sync_fy = ",fy,";"),
-                            fy,
-                            file.path(path,postgresdir),
-                            file=paste0("fpds_fy_",fy,".rda"))
+    sections<-rbind(sections, data.frame(where=paste0("sync_fy = ",fy), label=fy,
+                                         file=paste0("fpds_fy_",fy,".rda")))
   }
+}
+
+#Rows expected in these sections, for the running total and time-remaining estimate
+in_range<-!is.na(sync_counts$sync_fy) & sync_counts$sync_fy<=current_fy &
+  (sync_counts$sync_fy>=first_fy | first_fy<=1989)
+expected_rows<-sum(sync_counts$rows_to_sync[in_range])
+downloaded_rows<-0
+all_started<-Sys.time()
+
+for (k in seq_len(nrow(sections))){
+  print(c("Section", k, "of", nrow(sections)))
+  latest_fpds<-download_from_postgres(pgcon,
+                          paste0("SELECT * FROM helper.rows_to_sync WHERE ",sections$where[k],";"),
+                          sections$label[k],
+                          file.path(path,postgresdir),
+                          file=sections$file[k])
+  #Running total, overall rate, and a rough finish time at that rate
+  downloaded_rows<-downloaded_rows+nrow(latest_fpds)
+  all_minutes<-as.numeric(difftime(Sys.time(), all_started, units="mins"))
+  rate<-downloaded_rows/max(all_minutes, 0.01)
+  print(c("Progress:", sprintf("%s of %s rows (%.1f%%)",
+                               format(downloaded_rows, big.mark=","),
+                               format(expected_rows, big.mark=","),
+                               100*downloaded_rows/max(expected_rows,1)),
+          sprintf("overall %.0f rows/min", rate),
+          if(downloaded_rows>0)  #no estimate until some rows have arrived
+            paste("est. finish", format(Sys.time()+60*(expected_rows-downloaded_rows)/rate, "%a %H:%M"))))
 }
 #Rows with no usable action_date have no sync_fy and would never be downloaded above.
 no_fy<-dbGetQuery(pgcon, "SELECT count(*) AS n FROM helper.rows_to_sync WHERE sync_fy IS NULL")$n
@@ -432,7 +462,8 @@ for (f in seq_along(file.list)){
       latest_fpds<-latest_fpds[colnames(latest_fpds) !="fiscal_year"]
   }
   
-  print(c("File",file.list[f],"Upload Start", format(Sys.time(), "%c")))
+  print(c("File",f,"of",length(file.list),file.list[f],"Upload Start", format(Sys.time(), "%c")))
+  file_started<-Sys.time()
   
   if(nrow(latest_fpds)==0)
     next
@@ -509,19 +540,29 @@ for (f in seq_along(file.list)){
     end<-start+interval_days
     if(end>(enddate+1)) {end<-enddate+1}
     latest_fpds_filtered<-latest_fpds[action_day>=start & action_day<end, , drop=FALSE]
-    print(c("Upload Current Start:",format(start,"%Y %b %d"),"Next Start:",format(end,"%Y %b %d"), 
+    print(c("Upload Current Start:",format(start,"%Y %b %d"),"Next Start:",format(end,"%Y %b %d"),
             nrow(latest_fpds_filtered),format(Sys.time(), "%c")))
+    window_started<-Sys.time()
     dbAppendTable(conn = vmcon,
                   name = SQL('"ETL"."source_procurement_transaction"'),
                   value = latest_fpds_filtered)  ## x is any data frame
     #https://stackoverflow.com/questions/66864660/r-dbi-sql-server-dbwritetable-truncates-rows-field-types-parameter-does-not-w
     uploaded<-uploaded+nrow(latest_fpds_filtered)
+    window_minutes<-as.numeric(difftime(Sys.time(), window_started, units="mins"))
+    print(c("  window done", sprintf("%.1f min", window_minutes),
+            sprintf("%.0f rows/min", nrow(latest_fpds_filtered)/max(window_minutes, 0.01)),
+            sprintf("file %s of %s rows (%.1f%%)", format(uploaded, big.mark=","),
+                    format(nrow(latest_fpds), big.mark=","), 100*uploaded/nrow(latest_fpds))))
     start<-end
   }
   #Note, transactions will not commit until you disconnect! Whether or not
   #the computer maintains this connection in the meantime doesn't matter,
   #formal disconnection is required.
   dbDisconnect(vmcon)
+  file_minutes<-as.numeric(difftime(Sys.time(), file_started, units="mins"))
+  print(c("File",f,"of",length(file.list),"Upload complete", uploaded, format(Sys.time(), "%c"),
+          sprintf("%.1f min", file_minutes),
+          sprintf("%.0f rows/min", uploaded/max(file_minutes, 0.01))))
   #Confirm every row in the file was sent
   if(uploaded!=nrow(latest_fpds))
     stop(paste("Uploaded",uploaded,"of",nrow(latest_fpds),"rows from",file.list[f]))
