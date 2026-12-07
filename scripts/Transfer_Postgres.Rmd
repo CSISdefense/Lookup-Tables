@@ -345,15 +345,17 @@ for (fy in first_fy:current_fy){
                                          file=paste0("fpds_fy_",fy,".rda")))
   }
 }
-#Add a section for handling NULL FYs.
+#Add a section for handling NULL FYs (rows with no usable action_date). The name starts with
+#fpds_fy_ so the upload loop below picks it up; that loop sends these rows in one batch.
 sections<-rbind(sections,data.frame(
       where=paste0("sync_fy is NULL"),
       label=paste0("fy is null"),
-      file=paste0("fpds_NULL.rda")))
+      file=paste0("fpds_fy_NULL.rda")))
 
 #Rows expected in these sections, for the running total and time-remaining estimate
-in_range<-!is.na(sync_counts$sync_fy) & sync_counts$sync_fy<=current_fy &
-  (sync_counts$sync_fy>=first_fy | first_fy<=1989)
+#(including the NULL fiscal year section)
+in_range<-is.na(sync_counts$sync_fy) |
+  (sync_counts$sync_fy<=current_fy & (sync_counts$sync_fy>=first_fy | first_fy<=1989))
 expected_rows<-sum(sync_counts$rows_to_sync[in_range])
 downloaded_rows<-0
 all_started<-Sys.time()
@@ -377,10 +379,6 @@ for (k in seq_len(nrow(sections))){
           if(downloaded_rows>0)  #no estimate until some rows have arrived
             paste("est. finish", format(Sys.time()+60*(expected_rows-downloaded_rows)/rate, "%a %H:%M"))))
 }
-#Rows with no usable action_date have no sync_fy and would never be downloaded above.
-no_fy<-dbGetQuery(pgcon, "SELECT count(*) AS n FROM helper.rows_to_sync WHERE sync_fy IS NULL")$n
-if(no_fy>0)
-  warning(paste(no_fy,"rows to sync have no action_date and were not downloaded"))
 ```
 
 ## Find rows a past upload missed
@@ -527,38 +525,49 @@ for (f in seq_along(file.list)){
     t$importtype[t$colname==c]<-t$destinationtype[t$colname==c]
   }
   t$importtype<-sapply(latest_fpds,function(x) class(x)[1])
-  #Rows without an action_date would never fall in a date window, so stop rather than skip them.
   #action_date may now be a date-time; comparing that with a Date gives wrong answers in R
   #(seconds vs days), so the windows use the date part only. Uploaded rows keep the full value.
   action_day<-as.Date(latest_fpds$action_date)
-  if(any(is.na(action_day)))
-    stop(paste("Rows with a missing action_date in",file.list[f]))
-  day1<-min(action_day)
-  #To resume after a crash, set day1 by hand here (e.g. day1<-as.Date('2023-05-30')),
-  #then set it back to the line above for normal runs. The row check below will then
-  #stop, which is expected for a resumed file.
-  enddate<-max(action_day)
   uploaded<-0
-  start<-day1
-  #Loop until we've passed the last date, however many windows that takes
-  while(start<=enddate){
-    end<-start+interval_days
-    if(end>(enddate+1)) {end<-enddate+1}
-    latest_fpds_filtered<-latest_fpds[action_day>=start & action_day<end, , drop=FALSE]
-    print(c("Upload Current Start:",format(start,"%Y %b %d"),"Next Start:",format(end,"%Y %b %d"),
-            nrow(latest_fpds_filtered),format(Sys.time(), "%c")))
-    window_started<-Sys.time()
+  #Rows with no usable action_date (the fpds_fy_NULL.rda file) can't fall in a date window,
+  #so they are sent in one batch instead.
+  no_day<-is.na(action_day)
+  if(any(no_day)){
+    print(c("Uploading",sum(no_day),"rows with no action_date", format(Sys.time(), "%c")))
     dbAppendTable(conn = vmcon,
                   name = SQL('"ETL"."source_procurement_transaction"'),
-                  value = latest_fpds_filtered)  ## x is any data frame
-    #https://stackoverflow.com/questions/66864660/r-dbi-sql-server-dbwritetable-truncates-rows-field-types-parameter-does-not-w
-    uploaded<-uploaded+nrow(latest_fpds_filtered)
-    window_minutes<-as.numeric(difftime(Sys.time(), window_started, units="mins"))
-    print(c("  window done", sprintf("%.1f min", window_minutes),
-            sprintf("%.0f rows/min", nrow(latest_fpds_filtered)/max(window_minutes, 0.01)),
-            sprintf("file %s of %s rows (%.1f%%)", format(uploaded, big.mark=","),
-                    format(nrow(latest_fpds), big.mark=","), 100*uploaded/nrow(latest_fpds))))
-    start<-end
+                  value = latest_fpds[no_day, , drop=FALSE])
+    uploaded<-uploaded+sum(no_day)
+  }
+  #The remaining rows go in 10-day windows
+  if(!all(no_day)){
+    day1<-min(action_day, na.rm=TRUE)
+    #To resume after a crash, set day1 by hand here (e.g. day1<-as.Date('2023-05-30')),
+    #then set it back to the line above for normal runs. The row check below will then
+    #stop, which is expected for a resumed file.
+    enddate<-max(action_day, na.rm=TRUE)
+    start<-day1
+    #Loop until we've passed the last date, however many windows that takes
+    while(start<=enddate){
+      end<-start+interval_days
+      if(end>(enddate+1)) {end<-enddate+1}
+      #which() skips the undated rows, which were already sent above
+      latest_fpds_filtered<-latest_fpds[which(action_day>=start & action_day<end), , drop=FALSE]
+      print(c("Upload Current Start:",format(start,"%Y %b %d"),"Next Start:",format(end,"%Y %b %d"),
+              nrow(latest_fpds_filtered),format(Sys.time(), "%c")))
+      window_started<-Sys.time()
+      dbAppendTable(conn = vmcon,
+                    name = SQL('"ETL"."source_procurement_transaction"'),
+                    value = latest_fpds_filtered)  ## x is any data frame
+      #https://stackoverflow.com/questions/66864660/r-dbi-sql-server-dbwritetable-truncates-rows-field-types-parameter-does-not-w
+      uploaded<-uploaded+nrow(latest_fpds_filtered)
+      window_minutes<-as.numeric(difftime(Sys.time(), window_started, units="mins"))
+      print(c("  window done", sprintf("%.1f min", window_minutes),
+              sprintf("%.0f rows/min", nrow(latest_fpds_filtered)/max(window_minutes, 0.01)),
+              sprintf("file %s of %s rows (%.1f%%)", format(uploaded, big.mark=","),
+                      format(nrow(latest_fpds), big.mark=","), 100*uploaded/nrow(latest_fpds))))
+      start<-end
+    }
   }
   #Note, transactions will not commit until you disconnect! Whether or not
   #the computer maintains this connection in the meantime doesn't matter,
