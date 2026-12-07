@@ -345,6 +345,11 @@ for (fy in first_fy:current_fy){
                                          file=paste0("fpds_fy_",fy,".rda")))
   }
 }
+#Add a section for handling NULL FYs.
+sections<-rbind(sections,data.frame(
+      where=paste0("sync_fy is NULL"),
+      label=paste0("fy is null"),
+      file=paste0("fpds_NULL.rda")))
 
 #Rows expected in these sections, for the running total and time-remaining estimate
 in_range<-!is.na(sync_counts$sync_fy) & sync_counts$sync_fy<=current_fy &
