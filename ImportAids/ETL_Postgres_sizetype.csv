@@ -304,3 +304,7 @@ nonprofit_organization, bit,
 other_not_for_profit_organ, bit, 
 us_local_government, bit, 
 entity_data_source, varchar,9
+sba_cert_econ_disadv_wosb, bit,
+sba_cert_women_own_small_bus, bit,
+ser_disabvet_own_bus_join_ven, bit,
+small_business_joint_venture, bit,

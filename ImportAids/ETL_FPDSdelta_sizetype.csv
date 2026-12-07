@@ -301,3 +301,7 @@ total_outlayed_amount_for_overall_award,decimal,
 USAspending_file_name,varchar,255
 initial_report_date,datetime2,
 agency_id,varchar,4
+sba_cert_econ_disadv_wosb, bit,
+sba_cert_women_own_small_bus, bit,
+ser_disabvet_own_bus_join_ven, bit,
+small_business_joint_venture, bit,

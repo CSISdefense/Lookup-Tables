@@ -438,9 +438,31 @@ Restarted with 2024-Nov at 0604
 FY 2025-Nov 0740
 FY 2025-Dec 0914
 FY 2025-Feb 0930
-FY 2025-Mar 0954
+FY 2025-Mar 0954d
 FY 2025-April 0955
 
+#### If there are new columns
+Make sure you have the current data dictionaries:
+* PDF form: https://www.fsd.gov/gsafsd_sp/en/fpds-help-data-dictionary-v1-5?id=kb_article_view&sysparm_article=KB0090014
+* Spreadshee form: https://usaspending.gov/data-dictionary
+
+You'll need to alter:
+In Lookup-repo: 
+* ETL_Postgres_sizetype
+* 
+
+In SQL
+* Contract.FPDS
+* ETL.FPDSdeltaOutdatedDuplicate
+* ETL.source_procurement_transaction
+* ETL.FPDSdelta
+* Errorlogging.FPDSdeleted
+
+Most recent adds (OCt 2026)
+* sba_cert_econ_disadv_wosb
+* sba_cert_women_own_small_bus
+* ser_disabvet_own_bus_join_ven
+* small_business_joint_venture
 
 ```{r UploadToSQLServer}
 
