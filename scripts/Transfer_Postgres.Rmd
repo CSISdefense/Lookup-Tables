@@ -396,6 +396,49 @@ missed<-dbGetQuery(pgcon, missed_sql)
 missed
 ```
 
+## Check columns before uploading
+Compares the columns being uploaded with ImportAids/ETL_Postgres_sizetype.csv and with the SQL Server table they're appended to. A column found in only some of the three needs adding (to the CSV and SQL Server) or dropping before upload. For each unmatched column, the closest-named unmatched column is shown, to help spot renames: a small letters_apart suggests the same column under a new name.
+
+```{r CheckColumns}
+#Every download file comes from helper.rows_to_sync, so its columns (minus the section columns)
+#are the columns being uploaded. Reading them from Postgres avoids loading every .rda file.
+upload_cols<-setdiff(dbListFields(pgcon, Id(schema="helper", table="rows_to_sync")),
+                     c("sync_fy","sync_month"))
+
+#The size/type list the upload loop checks against (works from the scripts folder or the repo root)
+sizetype_file<-"ImportAids/ETL_Postgres_sizetype.csv"
+if(!file.exists(sizetype_file)) sizetype_file<-file.path("..",sizetype_file)
+sizetype<-read.csv(sizetype_file, strip.white=TRUE)
+
+#The actual SQL Server table the rows are appended to
+vmcon <- dbConnect(odbc(),
+                   Driver = "SQL Server",
+                   Server = "vmsqldiig.database.windows.net",
+                   Database = "CSIS360",
+                   UID = login,
+                   PWD =pwd)
+sqlserver_cols<-dbListFields(vmcon, Id(schema="ETL", table="source_procurement_transaction"))
+dbDisconnect(vmcon)
+
+#One row per column name found anywhere, with where it appears
+all_cols<-sort(unique(c(upload_cols, sizetype$colname, sqlserver_cols)))
+col_check<-data.frame(colname=all_cols,
+                      in_upload=all_cols %in% upload_cols,
+                      in_sizetype=all_cols %in% sizetype$colname,
+                      in_sqlserver=all_cols %in% sqlserver_cols)
+mismatches<-col_check %>% filter(!(in_upload & in_sizetype & in_sqlserver))
+
+#For each unmatched column, the closest-named unmatched column, to help spot renames.
+#adist counts the letter changes needed to turn one name into the other; smaller is closer.
+if(nrow(mismatches)>1){
+  d<-adist(mismatches$colname)
+  diag(d)<-NA
+  mismatches$closest<-mismatches$colname[apply(d, 1, which.min)]
+  mismatches$letters_apart<-apply(d, 1, min, na.rm=TRUE)
+}
+print(mismatches)
+```
+
 ## Upload new or changed rows to SQL server
 
 I keep encountering this error on my laptop and I don't know why. 
@@ -470,6 +513,13 @@ Most recent adds (OCt 2026)
 file.list<-list.files(file.path(path,postgresdir), pattern="^fpds_fy_.*\\.rda$")
 length(file.list)
 
+#The size/type list, for the column check in the loop (already loaded if CheckColumns ran)
+if(!exists("sizetype")){
+  sizetype_file<-"ImportAids/ETL_Postgres_sizetype.csv"
+  if(!file.exists(sizetype_file)) sizetype_file<-file.path("..",sizetype_file)
+  sizetype<-read.csv(sizetype_file, strip.white=TRUE)
+}
+
 # Single months of 2024 lacking previous imports take 2 hours or often more.
 interval_days<-10
 for (f in seq_along(file.list)){
@@ -486,6 +536,11 @@ for (f in seq_along(file.list)){
     if(all(is.na(latest_fpds$fiscal_year)))
       latest_fpds<-latest_fpds[colnames(latest_fpds) !="fiscal_year"]
   }
+  #Stop with a clear message if the file has columns the size/type list doesn't know about
+  #(see the CheckColumns chunk), rather than an NA type surfacing later in the checks.
+  unknown<-setdiff(colnames(latest_fpds), sizetype$colname)
+  if(length(unknown)>0)
+    stop(paste("Columns missing from ETL_Postgres_sizetype.csv:", paste(unknown, collapse=", ")))
   
   print(c("File",f,"of",length(file.list),file.list[f],"Upload Start", format(Sys.time(), "%c")))
   file_started<-Sys.time()
