@@ -296,12 +296,18 @@ if(rebuild_staging){
   if(incremental)
     sql<-paste0(sql," and p.updated_at > '",high_water_sql,"'")
 
+  #Give the CTU match enough memory to stay off the disk (this connection only). With the
+  #default 4MB, matching against 105M CTU keys spilled 26 GB of temporary files onto the same
+  #hard disk being read, and the pass took about 24 hours. Postgres allows 2x this per process
+  #for the match, across 3 processes (leader plus 2 workers): about 6 GB of the 64 GB RAM.
+  dbExecute(pgcon, "SET work_mem = '1GB'")
   print(c("Staging pass start", format(Sys.time(), "%c")))
   dbExecute(pgcon, "DROP TABLE IF EXISTS helper.rows_to_sync")
   dbExecute(pgcon, sql)
   dbExecute(pgcon, "CREATE INDEX ON helper.rows_to_sync (sync_fy, sync_month)")
   dbExecute(pgcon, "ANALYZE helper.rows_to_sync")
   print(c("Staging pass complete", format(Sys.time(), "%c")))
+  dbExecute(pgcon, "RESET work_mem")   #back to the default for the downloads
 }
 #Rows to download by fiscal year. Check these before downloading: a USAspending bulk reload
 #or an unreliable last_modified_date shows up here as unexpectedly large counts.
