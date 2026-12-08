@@ -151,7 +151,7 @@ place_of_perform_city_name, varchar,100
 place_of_perform_country_c, varchar,3
 place_of_perform_country_n, varchar,255
 place_of_perform_county_co, int, 
-place_of_perform_county_na, varchar,26
+place_of_perform_county_na, varchar,30
 place_of_perform_state_nam, varchar,255
 place_of_perform_zip_last4, varchar,4
 place_of_performance_congr, varchar,22

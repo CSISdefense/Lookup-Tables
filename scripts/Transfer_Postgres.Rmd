@@ -396,49 +396,6 @@ missed<-dbGetQuery(pgcon, missed_sql)
 missed
 ```
 
-## Check columns before uploading
-Compares the columns being uploaded with ImportAids/ETL_Postgres_sizetype.csv and with the SQL Server table they're appended to. A column found in only some of the three needs adding (to the CSV and SQL Server) or dropping before upload. For each unmatched column, the closest-named unmatched column is shown, to help spot renames: a small letters_apart suggests the same column under a new name.
-
-```{r CheckColumns}
-#Every download file comes from helper.rows_to_sync, so its columns (minus the section columns)
-#are the columns being uploaded. Reading them from Postgres avoids loading every .rda file.
-upload_cols<-setdiff(dbListFields(pgcon, Id(schema="helper", table="rows_to_sync")),
-                     c("sync_fy","sync_month"))
-
-#The size/type list the upload loop checks against (works from the scripts folder or the repo root)
-sizetype_file<-"ImportAids/ETL_Postgres_sizetype.csv"
-if(!file.exists(sizetype_file)) sizetype_file<-file.path("..",sizetype_file)
-sizetype<-read.csv(sizetype_file, strip.white=TRUE)
-
-#The actual SQL Server table the rows are appended to
-vmcon <- dbConnect(odbc(),
-                   Driver = "SQL Server",
-                   Server = "vmsqldiig.database.windows.net",
-                   Database = "CSIS360",
-                   UID = login,
-                   PWD =pwd)
-sqlserver_cols<-dbListFields(vmcon, Id(schema="ETL", table="source_procurement_transaction"))
-dbDisconnect(vmcon)
-
-#One row per column name found anywhere, with where it appears
-all_cols<-sort(unique(c(upload_cols, sizetype$colname, sqlserver_cols)))
-col_check<-data.frame(colname=all_cols,
-                      in_upload=all_cols %in% upload_cols,
-                      in_sizetype=all_cols %in% sizetype$colname,
-                      in_sqlserver=all_cols %in% sqlserver_cols)
-mismatches<-col_check %>% filter(!(in_upload & in_sizetype & in_sqlserver))
-
-#For each unmatched column, the closest-named unmatched column, to help spot renames.
-#adist counts the letter changes needed to turn one name into the other; smaller is closer.
-if(nrow(mismatches)>1){
-  d<-adist(mismatches$colname)
-  diag(d)<-NA
-  mismatches$closest<-mismatches$colname[apply(d, 1, which.min)]
-  mismatches$letters_apart<-apply(d, 1, min, na.rm=TRUE)
-}
-print(mismatches)
-```
-
 ## Upload new or changed rows to SQL server
 
 I keep encountering this error on my laptop and I don't know why. 
@@ -492,7 +449,7 @@ Make sure you have the current data dictionaries:
 You'll need to alter:
 In Lookup-repo: 
 * ETL_Postgres_sizetype
-* 
+* ETL_FPDSdelta_sizetype
 
 In SQL
 * Contract.FPDS
@@ -507,46 +464,69 @@ Most recent adds (OCt 2026)
 * ser_disabvet_own_bus_join_ven
 * small_business_joint_venture
 
+## Changing a column size
+
+You'll need to alter:
+In Lookup-repo: 
+* ETL_Postgres_sizetype
+* ETL_FPDSdelta_sizetype
+
+In SQL
+* Contract.FPDS
+* ETL.FPDSdeltaOutdatedDuplicate
+* ETL.source_procurement_transaction
+* ETL.FPDSdelta
+* Errorlogging.FPDSdeleted
+
+Most recent shifts (OCt 2026)
+* Place of Performance Country Name 26->30
+
 ```{r UploadToSQLServer}
 
 #Only the download files, so the loop below covers however many there are.
 file.list<-list.files(file.path(path,postgresdir), pattern="^fpds_fy_.*\\.rda$")
 length(file.list)
 
-#The size/type list, for the column check in the loop (already loaded if CheckColumns ran)
-if(!exists("sizetype")){
-  sizetype_file<-"ImportAids/ETL_Postgres_sizetype.csv"
-  if(!file.exists(sizetype_file)) sizetype_file<-file.path("..",sizetype_file)
-  sizetype<-read.csv(sizetype_file, strip.white=TRUE)
+#Progress log, so a stopped run picks up where it left off. One row per file:
+#next_start is "done" for finished files, or the first action_date not yet sent
+#for a file that stopped partway. To redo a file, delete its row (or the whole log).
+#Each download directory gets its own log, so a new download starts fresh.
+progress_file<-file.path(path,postgresdir,"upload_progress.csv")
+if(file.exists(progress_file)){
+  progress<-read.csv(progress_file, colClasses="character")
+} else progress<-data.frame(file=character(), next_start=character())
+save_progress<-function(file, next_start){
+  progress<<-rbind(progress[progress$file!=file,],
+                   data.frame(file=file, next_start=as.character(next_start)))
+  write.csv(progress, progress_file, row.names=FALSE)
 }
+print(progress)
 
 # Single months of 2024 lacking previous imports take 2 hours or often more.
 interval_days<-10
 for (f in seq_along(file.list)){
-  vmcon <- dbConnect(odbc(),
-                     Driver = "SQL Server",
-                     Server = "vmsqldiig.database.windows.net",
-                     Database = "CSIS360",
-                     UID = login,
-                     PWD =pwd)
-  
+  resume_from<-progress$next_start[progress$file==file.list[f]]
+  if(length(resume_from)>0 && resume_from=="done"){
+    print(c("File",f,"of",length(file.list),file.list[f],"already uploaded, skipping"))
+    next
+  }
+  #NA means start from the beginning of the file
+  resume_from<-if(length(resume_from)>0) as.Date(resume_from) else as.Date(NA)
+
   load(file.path(path,postgresdir,file.list[f]))
   #I've sometimes added an entirely empty fiscal_year column Remove it.
   if("fiscal_year" %in% colnames(latest_fpds)){
     if(all(is.na(latest_fpds$fiscal_year)))
       latest_fpds<-latest_fpds[colnames(latest_fpds) !="fiscal_year"]
   }
-  #Stop with a clear message if the file has columns the size/type list doesn't know about
-  #(see the CheckColumns chunk), rather than an NA type surfacing later in the checks.
-  unknown<-setdiff(colnames(latest_fpds), sizetype$colname)
-  if(length(unknown)>0)
-    stop(paste("Columns missing from ETL_Postgres_sizetype.csv:", paste(unknown, collapse=", ")))
   
   print(c("File",f,"of",length(file.list),file.list[f],"Upload Start", format(Sys.time(), "%c")))
   file_started<-Sys.time()
-  
-  if(nrow(latest_fpds)==0)
+
+  if(nrow(latest_fpds)==0){
+    save_progress(file.list[f], "done")
     next
+  }
   latest_fpds<- as.data.frame(latest_fpds)
   filecheck<-data.frame(colname=colnames(latest_fpds))
   filecheck$maxlen<-NULL
@@ -602,6 +582,13 @@ for (f in seq_along(file.list)){
     t$importtype[t$colname==c]<-t$destinationtype[t$colname==c]
   }
   t$importtype<-sapply(latest_fpds,function(x) class(x)[1])
+  #Connect only once the checks have passed, so a failed check doesn't leave a connection open
+  vmcon <- dbConnect(odbc(),
+                     Driver = "SQL Server",
+                     Server = "vmsqldiig.database.windows.net",
+                     Database = "CSIS360",
+                     UID = login,
+                     PWD =pwd)
   #action_date may now be a date-time; comparing that with a Date gives wrong answers in R
   #(seconds vs days), so the windows use the date part only. Uploaded rows keep the full value.
   action_day<-as.Date(latest_fpds$action_date)
@@ -609,7 +596,13 @@ for (f in seq_along(file.list)){
   #Rows with no usable action_date (the fpds_fy_NULL.rda file) can't fall in a date window,
   #so they are sent in one batch instead.
   no_day<-is.na(action_day)
-  if(any(no_day)){
+  if(!is.na(resume_from)){
+    #Resuming a file that stopped partway: the undated rows and every window before
+    #resume_from were already sent, so count them as uploaded and skip them.
+    uploaded<-sum(no_day)+sum(action_day<resume_from, na.rm=TRUE)
+    print(c("Resuming",file.list[f],"from",format(resume_from,"%Y %b %d"),
+            format(uploaded, big.mark=","),"rows already sent"))
+  } else if(any(no_day)){
     print(c("Uploading",sum(no_day),"rows with no action_date", format(Sys.time(), "%c")))
     dbAppendTable(conn = vmcon,
                   name = SQL('"ETL"."source_procurement_transaction"'),
@@ -619,9 +612,10 @@ for (f in seq_along(file.list)){
   #The remaining rows go in 10-day windows
   if(!all(no_day)){
     day1<-min(action_day, na.rm=TRUE)
-    #To resume after a crash, set day1 by hand here (e.g. day1<-as.Date('2023-05-30')),
-    #then set it back to the line above for normal runs. The row check below will then
-    #stop, which is expected for a resumed file.
+    if(is.na(resume_from)){
+      #Record that the undated rows are sent, so a stop in the first window doesn't resend them
+      save_progress(file.list[f], day1)
+    } else day1<-resume_from
     enddate<-max(action_day, na.rm=TRUE)
     start<-day1
     #Loop until we've passed the last date, however many windows that takes
@@ -644,6 +638,7 @@ for (f in seq_along(file.list)){
               sprintf("file %s of %s rows (%.1f%%)", format(uploaded, big.mark=","),
                       format(nrow(latest_fpds), big.mark=","), 100*uploaded/nrow(latest_fpds))))
       start<-end
+      save_progress(file.list[f], start)
     }
   }
   #Note, transactions will not commit until you disconnect! Whether or not
@@ -657,6 +652,7 @@ for (f in seq_along(file.list)){
   #Confirm every row in the file was sent
   if(uploaded!=nrow(latest_fpds))
     stop(paste("Uploaded",uploaded,"of",nrow(latest_fpds),"rows from",file.list[f]))
+  save_progress(file.list[f], "done")
 }
 ```
 
