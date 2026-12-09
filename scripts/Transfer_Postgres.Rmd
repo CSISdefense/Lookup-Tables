@@ -447,7 +447,7 @@ Make sure you have the current data dictionaries:
 * Spreadshee form: https://usaspending.gov/data-dictionary
 
 You'll need to alter:
-In Lookup-repo: 
+In Import Aids: 
 * ETL_Postgres_sizetype
 * ETL_FPDSdelta_sizetype
 
@@ -464,10 +464,10 @@ Most recent adds (OCt 2026)
 * ser_disabvet_own_bus_join_ven
 * small_business_joint_venture
 
-## Changing a column size
+### Changing a column size
 
 You'll need to alter:
-In Lookup-repo: 
+In Import Aids: 
 * ETL_Postgres_sizetype
 * ETL_FPDSdelta_sizetype
 
