@@ -1,0 +1,67 @@
+﻿====================================================
+Starting ETL.SP_Postgres_2_ProcessCAU: Process contract_award_unique_key (CAU)
+Start Time: 2026-12-11 01:24:47
+====================================================
+
+
+Step 2A Complete: 0 CAU inserted (Duration: 376 seconds)
+
+
+Warning: Null value is eliminated by an aggregate or other SET operation.
+Step 2B Complete: 0 derived CAU updated (Duration: 740 seconds)
+
+
+====================================================
+Starting ETL.SP_AutomatedCAUupdates
+Start Time: 2026-12-11 01:43:48
+Total CAU: 84826415
+====================================================
+
+
+
+
+
+
+
+
+award_id_piid	parent_award_id_piid	ccidcauCCID	PIIDCCID	IsParentCSIScontractID
+F6550183D0029		26786649	80920408	1
+MDA21099A0001	NULL	26832608	85984891	1
+MDA22098D3001		26821182	85984892	1
+MDA90898A2025		26823636	85984893	1
+MDA90898A2026		26823637	80920417	1
+N0017895D2015	NULL	26848912	85947618	1
+DSWA0198D0076		26698038	80920402	1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+====================================================
+ ETL.SP_AutomatedCAUupdates COMPLETE
+====================================================
+Total CAU: 84826415
+Total Duration: 179 minutes
+Average Speed: 473890 CAU/minute
+End Time: 2026-12-11 04:42:51
+====================================================
+Step 2C Complete: ETL.SP_AutomatedCAUupdates (Duration: 10768 seconds)
+Msg 2801, Level 16, State 2, Procedure ETL.SP_Postgres_2_ProcessCAU, Line 132 [Batch Start Line 224]
+The definition of object 'SP_Postgres_2_ProcessCAU' has changed since it was compiled.
+The statement has been terminated.
+Step 2D Complete: 0 CAU parents filled in (Duration: 448 seconds)
+Msg 2801, Level 16, State 1, Procedure ETL.SP_Postgres_2_ProcessCAU, Line 153 [Batch Start Line 224]
+The definition of object 'SP_Postgres_2_ProcessCAU' has changed since it was compiled.
