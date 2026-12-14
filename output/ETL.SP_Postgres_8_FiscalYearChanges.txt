@@ -1,0 +1,51 @@
+﻿====================================================
+Starting ETL.SP_Postgres_8_FiscalYearChanges: Fiscal year changes
+Start Time: 2026-12-13 23:54:03
+====================================================
+detached_award_proc_unique	ImportFiscalYear	new_fiscal_year	old_fiscal_year	IsTransferred
+6938_-none-_693JF720P000033_P00003_-none-_0	2025	2021	2025	0
+1344_4732_1333BJ23F00270002_P25007_GS02F030DA_0	2025	2024	2025	0
+1344_4732_1333BJ23F00270002_P25005_GS02F030DA_0	2025	2024	2025	0
+1344_4732_1333BJ23F00270002_P25006_GS02F030DA_0	2025	2024	2025	0
+3600_-none-_36C26222C0009_P00005_-none-_0	2025	2026	2025	0
+1344_4732_1333BJ23F00270002_P25004_GS02F030DA_0	2025	2024	2025	0
+
+
+
+
+
+Step 8A Complete: 6 flipped-back changes removed (Duration: 6 seconds)
+detached_award_proc_unique	ImportFiscalYear	new_fiscal_year	old_fiscal_year	IsTransferred
+
+
+
+
+
+Step 8B Complete: 360 fiscal year changes logged (Duration: 343 seconds)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Step 8C Complete: ETL.Sp_LogFPDSfiscalYearChange (Duration: 904 seconds)
+ 
+====================================================
+ETL.SP_Postgres_8_FiscalYearChanges COMPLETE
+Total Duration: 20 minutes
+End Time: 2026-12-14 00:14:56
+====================================================

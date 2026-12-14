@@ -1,0 +1,6 @@
+﻿====================================================
+Starting ETL.SP_Postgres10_UpdateRows: Update rows in Contract.FPDS
+Start Time: 2026-12-14 04:40:15
+====================================================
+Msg 4083, Level 16, State 1, Procedure ETL.SP_Postgres10_UpdateRows, Line 50 [Batch Start Line 667]
+The connection was recovered and rowcount in the first query is not available. Please execute another query to get a valid rowcount.
