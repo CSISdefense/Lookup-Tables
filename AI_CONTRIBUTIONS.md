@@ -72,7 +72,7 @@ files under `output/` hold SQL Server run logs and are left out.
 | 81c81ef | 2026-12-07 | Restored the column check before upload | majority | review | code (re-added lost code), commit message | Human: ran |
 | c8737b0 | 2026-12-09 | IDE auto-stash commit. Holds scripts/FPDS_column_sync.R and Rmd edits. | majority for FPDS_column_sync.R | conception (asked for a column-sync tool) | code, documentation | not recorded |
 | 733b1f1 | 2026-12-11 | IDE auto-stash commit. Holds Rmd edits, including clearing the unmatched-key table before the deleted-row upload. | substantial (split not recorded) | conception (reported the repeated CTU), run outputs | analysis (cause of the repeat), code | Human: ran |
-| uncommitted | 2026-12-16 | Removed the dead TransfrFromPostgres gap-fill chunk, the ETL.detached_award_proc_unique_csis key-list row and its table definition | majority | conception (suspected it was unused), decision to remove | analysis (searched both repos), code (removals) | AI: repo search only |
+| 38c292a | 2026-12-16 | Removed the dead TransfrFromPostgres gap-fill chunk, the ETL.detached_award_proc_unique_csis key-list row and its table definition | majority | conception (suspected it was unused), decision to remove | analysis (searched both repos), code (removals) | AI: repo search only |
 
 ### Analysis without code changes
 
