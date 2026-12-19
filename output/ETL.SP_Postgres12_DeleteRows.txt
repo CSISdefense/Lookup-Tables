@@ -1,0 +1,89 @@
+﻿
+
+====================================================
+Starting ETL.SP_Postgres12_DeleteRows: Delete rows absent from USAspending
+Start Time: 2026-12-18 03:20:41
+CTU on the deleted-row list: 51156
+====================================================
+---- Before Step 12 ----
+status_point	correction_delete_ind	IsTransferred	n
+Before Step 12	(none)	1	7328690
+Before Step 12	D	0	51156
+
+
+
+
+
+Step 12A Complete: 51156 CSIStransactionIDs marked for deletion (Duration: 6 minutes)
+[03:27:13.209] Starting SP_DeleteIsMarkedForDeletion
+[03:27:13.507] Counting rows marked for deletion
+
+
+[03:31:19.748] Found 51159 rows marked for deletion
+[03:31:19.748] Archiving marked contract IDs to ErrorLogging.DeletedCSIScontractID
+
+
+[03:35:11.392] Archived 11657 contract IDs
+[03:35:11.393] Archiving marked transactions to ErrorLogging.FPDSdeletedCSIStransactionID
+
+
+[03:39:03.411] Archived 51151 transactions
+[03:39:03.411] Archiving FPDS records for marked transactions
+
+
+[03:46:11.669] Archived 51159 FPDS records
+[03:46:11.669] Deleting FPDS records for marked transactions
+
+
+[04:26:47.110] Deleted 51159 FPDS records
+[04:26:47.110] Clearing transaction ID references from contract_transaction_unique_key
+
+
+[04:31:33.344] Cleared 51156 transaction references
+[04:31:33.344] Updating transaction status flags
+
+
+[04:57:07.253] Updated 4919377 transaction status flags
+[04:57:07.253] Deleting marked transactions from CSIStransactionID
+
+
+[04:57:55.126] Deleted 51156 transactions from CSIStransactionID
+[04:57:55.126] Checking for remaining marked transactions
+CSIScontractID	idvmodificationnumber	modnumber	transactionnumber	CSIStransactionID	ContractLabelID	CSISidvmodificationID	isIDV	CSISsourceIDVmodificationID	CSISmodifiedBy	CSISmodifiedDate	last_modified_date	MaxOfCSISCreatedDate	fiscal_year	contractingofficeagencyid	IsInContractFPDS	idvagencyid	AgencyID	IsInCTU	IsInFPDSdeleted	IsOddBlankIDVagencyID	IsOddBlankIDVPIID	IsDuplicate	IsInUnlabeledEntityID	IsCCIDconflict	IsBlankFY	IsMarkedForDeletion
+2852041		501	-2	71868023	NULL	656978	0	NULL	GSanders@csis.org	2019-02-18 16:41:14.567	2016-02-12 00:00:00.0000000	2016-04-26 12:36:08.213	2001	8000	0		8000	0	1	0	0	0	0	NULL	NULL	1
+2852041		501	-3	71868024	NULL	656978	0	NULL	GSanders@csis.org	2019-02-18 16:41:14.567	2016-02-12 00:00:00.0000000	2016-04-26 12:36:08.213	2000	8000	0		8000	0	1	0	0	0	0	0	NULL	1
+2852041		501	-1	71868026	NULL	656978	0	NULL	GSanders@csis.org	2019-02-18 16:41:26.317	2016-02-12 00:00:00.0000000	2016-04-26 12:36:08.213	2002	8000	0		8000	0	1	0	0	0	0	NULL	NULL	1
+
+
+
+[05:01:39.984] SP_DeleteIsMarkedForDeletion completed
+[05:01:39.984] Total rows marked for deletion: 51159
+[05:01:39.984] Total rows deleted: 102315
+[05:01:39.984] Elapsed time: 94 minutes)
+[05:01:39.984] Deletion rate: 1088 rows per minute
+Step 12B Complete: Contract.SP_DeleteIsMarkedForDeletion (Duration: 95 minutes)
+reason	n
+
+
+
+
+
+
+
+Step 12D Complete: 51166 ErrorLogging.FPDSdeleted rows flagged (Duration: 1 minutes)
+
+
+Step 12E Complete: 51156 deleted-row list CTUs marked IsTransferred=1 (Duration: 0 minutes)
+---- After Step 12 ----
+status_point	correction_delete_ind	IsTransferred	n
+After Step 12	(none)	1	7328690
+After Step 12	D	1	51156
+
+
+
+ 
+====================================================
+ETL.SP_Postgres12_DeleteRows COMPLETE
+Total Duration: 107 minutes
+End Time: 2026-12-18 05:07:57
+====================================================

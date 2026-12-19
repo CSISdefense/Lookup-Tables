@@ -65,7 +65,7 @@ if(dir.exists("C:\\Users\\grego\\Repositories\\USAspending-local\\")){
   path <- "C:/Users/CBarrie/OneDrive/Documents/USAspending-local/"   
   stop("USAspending-local dir location unknown")
 }
-deltadir<-"FY(All)_All_Contracts_Delta_20260206"
+deltadir<-"FY(All)FY(All)_All_Contracts_Delta_20261106"
 
 ```
 

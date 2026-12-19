@@ -1,0 +1,414 @@
+---
+title: "One-time updated_at sweep: Postgres to SQL Server"
+author: "Greg Sanders, co-authored by Claude"
+date: "2026-12-16"
+output: html_document
+---
+
+# Why this exists
+Contract.FPDS.updated_at is new, so almost every existing row has NULL. The regular
+download in Transfer_Postgres.Rmd picks a row when its CTU is new, its last_modified is
+newer, or its USAspending updated_at is newer than Contract.FPDS's. Against NULL that last
+test is never true, so a row USAspending rewrote without a new last_modified (for example a
+text correction) is never downloaded. This sweep gives every row an updated_at once, after
+which the regular download's updated_at test works.
+
+Only rows whose last_modified already matches SQL Server are swept; rows with a newer
+last_modified are already picked up by the regular download. Each swept row is one of:
+
+* **backfill**: USAspending's updated_at is on the same day as last_modified, so nothing
+  changed after FPDS's modification. Only updated_at is copied, by
+  ETL.SP_Postgres_UpdatedAtBackfill. This uploads three short text columns per row.
+* **recheck**: updated_at is on a later day (USAspending rewrote the row afterwards), or
+  SQL Server has no last_modified_date. The full row is downloaded and uploaded through the
+  regular Transfer_Postgres.Rmd steps; Section 10's updated_at tie-break then does a full
+  update.
+
+Steps, in order:
+
+1. Make sure helper.contract_fpds_ctu_list in Postgres is reasonably current (the
+   saveMSS_CTU and upload_MSS_ctu_to_PostGres chunks of Transfer_Postgres.Rmd). Rows
+   updated since it was taken are skipped safely by the backfill procedure.
+2. BuildSweep: one pass over the USAspending table (hours, like the regular staging pass).
+3. SweepCounts: **look at the numbers before going on.** If recheck is tens of millions of
+   rows, that is close to a full re-download; decide whether to go ahead.
+   (December 2026: 118 backfill, 59,984,676 recheck, so the sample below was added.)
+3a. Sample: SampleRecheck, then UploadSample, then `EXEC ETL.SP_Postgres_UpdatedAtSampleCompare`
+   in SQL Server. This measures how many recheck rows would really change, by updated_at
+   group, before committing to a full download.
+4. Create ETL.postgres_updated_at_backfill in SQL Server (DIIGsql/SQL/ETL.postgres_updated_at_backfill.Table.sql)
+   and deploy ETL.SP_Postgres_UpdatedAtBackfill.
+5. UploadBackfill, then run `EXEC ETL.SP_Postgres_UpdatedAtBackfill` in SQL Server.
+6. StageRecheck, then the regular download and upload in Transfer_Postgres.Rmd, then
+   ETL.SP_TransferPostgres from Section 1 as usual.
+
+```{r setup, include=FALSE}
+library(dplyr)
+library(odbc)
+library(RPostgres)
+library(askpass)
+library(DBI)
+library(lubridate)
+#read_and_join_experiment, text_to_number and text_to_bit, used by the sample upload
+library(csis360)
+source("..//scripts//SQLimportTools.r")
+
+#Same folder search as Transfer_Postgres.Rmd
+path<-NA
+for(p in c("C:\\Users\\grego\\Repositories\\USAspending-local\\",
+           "D:\\Users\\Greg\\Repositories\\USAspending-local\\",
+           "F:\\Users\\Greg\\Repositories\\USAspending-local\\",
+           "C:\\Users\\grego\\Repos\\USAspending-local\\")){
+  if(is.na(path) && dir.exists(p)) path<-p
+}
+if(is.na(path)) stop("USAspending-local dir location unknown")
+sweepdir<-"updated_at_sweep"
+dir.create(file.path(path,sweepdir), showWarnings=FALSE)
+
+if(!exists("pgpwd"))
+  pgpwd<-askpass("Please enter the Postgres root account password")
+connect_postgres<-function(){
+  dbConnect(RPostgres::Postgres(),
+            host = "127.0.0.1",
+            dbname = "data_store_api",
+            user = "root",
+            password = pgpwd)
+}
+```
+
+# Build the sweep list in Postgres
+One pass over raw.source_procurement_transaction joined to the CTU list, the same join the
+regular staging pass uses. Only the key, fiscal year, the two dates and the class are kept.
+
+The dates are written as text by Postgres with to_char (microseconds). Sending R date-times
+instead would shift about half the values by a microsecond, and a value a microsecond too
+low would make the regular download's "p.updated_at > c.updated_at" test pick the row again
+on every run.
+
+"last_modified matches" uses the same rule as the regular download: compared to the second,
+or by day where SQL Server's time is midnight (older rows lost their time).
+```{r BuildSweep}
+pgcon<-connect_postgres()
+sql<-"CREATE TABLE helper.updated_at_sweep AS
+  SELECT c.contract_transaction_unique_key,
+    c.fiscal_year,
+    to_char(c.last_modified_date, 'YYYY-MM-DD HH24:MI:SS.US') AS fpds_last_modified,
+    to_char(p.updated_at::timestamp, 'YYYY-MM-DD HH24:MI:SS.US') AS updated_at,
+    CASE WHEN c.last_modified_date IS NULL THEN 'recheck'
+         WHEN p.updated_at::date = p.last_modified::date THEN 'backfill'
+         ELSE 'recheck' END AS sweep_class
+  FROM raw.source_procurement_transaction p
+  INNER JOIN helper.contract_fpds_ctu_list c
+    on lower(p.detached_award_proc_unique)=lower(c.contract_transaction_unique_key)
+  WHERE c.updated_at IS NULL AND p.updated_at IS NOT NULL
+    AND (c.last_modified_date IS NULL
+      OR (c.last_modified_date::time <> '00:00:00' AND p.last_modified::timestamp = c.last_modified_date)
+      OR (c.last_modified_date::time =  '00:00:00' AND p.last_modified::date = c.last_modified_date::date))"
+
+#Same memory setting as the regular staging pass, so the CTU match stays off the disk
+dbExecute(pgcon, "SET work_mem = '1GB'")
+print(c("Sweep pass start", format(Sys.time(), "%c")))
+dbExecute(pgcon, "DROP TABLE IF EXISTS helper.updated_at_sweep")
+dbExecute(pgcon, sql)
+dbExecute(pgcon, "CREATE INDEX updated_at_sweep_class_fy_idx ON helper.updated_at_sweep (sweep_class, fiscal_year)")
+dbExecute(pgcon, "ANALYZE helper.updated_at_sweep")
+dbExecute(pgcon, "RESET work_mem")
+print(c("Sweep pass complete", format(Sys.time(), "%c")))
+```
+
+# Check the counts before going on
+```{r SweepCounts}
+pgcon<-connect_postgres()
+sweep_counts<-dbGetQuery(pgcon, "SELECT fiscal_year, sweep_class, count(*) AS n
+                                 FROM helper.updated_at_sweep GROUP BY 1, 2 ORDER BY 1, 2")
+print(sweep_counts %>% group_by(sweep_class) %>% summarise(n=sum(n)))
+#By fiscal year, one column per class
+print(sweep_counts %>% tidyr::pivot_wider(names_from=sweep_class, values_from=n), n=100)
+```
+
+# Sample the recheck rows and measure what would change
+Recheck came to about 60 million rows, roughly two weeks to download, upload and update.
+Most of them have an updated_at on a few days when USAspending reprocessed rows in bulk
+(counts as of December 2026):
+
+* **2017-18 reload**: 2017-08-28 to 2017-09-05, and 2018-01-12 (about 21M)
+* **spring 2021**: 2021-04-01 to 2021-05-31 (about 14M)
+* **other top dates**: seven later days with 120k-530k rows each (about 1.5M)
+* **spread**: everything else (about 23M)
+
+A bulk reprocess may or may not have changed anything we keep, so this takes a random
+sample from each group, downloads it in full, and has SQL Server measure what Section 10
+would change. Results are per group, so each group can be decided on its own.
+
+## Draw the sample in Postgres
+`sample_size` rows from each group, chosen at random. This sorts the 60M recheck rows once,
+so expect some minutes.
+```{r SampleRecheck}
+pgcon<-connect_postgres()
+#The groups above, by USAspending's updated_at day (the first 10 characters of the text)
+stratum_sql<-"CASE
+    WHEN left(updated_at,10) BETWEEN '2017-08-28' AND '2017-09-05'
+      OR left(updated_at,10) = '2018-01-12' THEN '2017-18 reload'
+    WHEN left(updated_at,10) BETWEEN '2021-04-01' AND '2021-05-31' THEN 'spring 2021'
+    WHEN left(updated_at,10) IN ('2021-12-02','2021-12-05','2022-08-05','2023-02-21',
+                                 '2024-04-19','2024-04-24','2025-05-07') THEN 'other top dates'
+    ELSE 'spread' END"
+sample_size<-10000
+#Innermost: each recheck row's group. Middle: a random order within each group.
+#Outer: the first sample_size rows of each group.
+sql<-paste0("CREATE TABLE helper.updated_at_sample AS
+  SELECT contract_transaction_unique_key, sweep_stratum
+  FROM (SELECT contract_transaction_unique_key, sweep_stratum,
+          row_number() OVER (PARTITION BY sweep_stratum ORDER BY random()) AS rn
+        FROM (SELECT contract_transaction_unique_key, ", stratum_sql, " AS sweep_stratum
+              FROM helper.updated_at_sweep
+              WHERE sweep_class='recheck') grouped) ordered
+  WHERE rn <= ", sample_size)
+
+dbExecute(pgcon, "SET work_mem = '1GB'")
+print(c("Sample start", format(Sys.time(), "%c")))
+dbExecute(pgcon, "DROP TABLE IF EXISTS helper.updated_at_sample")
+dbExecute(pgcon, sql)
+dbExecute(pgcon, "CREATE INDEX updated_at_sample_ctu_idx ON helper.updated_at_sample (lower(contract_transaction_unique_key))")
+dbExecute(pgcon, "ANALYZE helper.updated_at_sample")
+dbExecute(pgcon, "RESET work_mem")
+print(c("Sample complete", format(Sys.time(), "%c")))
+#Rows in each group's sample, and in the whole group, for scaling the results up
+print(dbGetQuery(pgcon, "SELECT sweep_stratum, count(*) AS sampled FROM helper.updated_at_sample GROUP BY 1 ORDER BY 1"))
+print(dbGetQuery(pgcon, paste0("SELECT ", stratum_sql, " AS sweep_stratum, count(*) AS recheck_rows
+                                FROM helper.updated_at_sweep WHERE sweep_class='recheck'
+                                GROUP BY 1 ORDER BY 1")))
+```
+
+## Download the sampled rows in full and upload them to SQL Server
+First create ETL.updated_at_sample in SQL Server (DIIGsql/SQL/ETL.updated_at_sample.Table.sql)
+and deploy ETL.SP_Postgres_UpdatedAtSampleCompare.
+
+The download reads the USAspending table once to find the sampled keys (like the other
+passes, it may take a while). The rows are saved to updated_at_sample.rda, so a failed
+upload can be rerun from the file: skip the dbGetQuery line and use the load() line instead.
+
+The type conversions are copied from the UploadToSQLServer chunk in Transfer_Postgres.Rmd,
+so the sample goes in exactly as a regular upload would. If that chunk's conversions
+change, change convert_for_sql_server to match.
+```{r UploadSample}
+if(!exists("login"))
+  login<-askpass("Please enter the SQL login account")
+if(!exists("pwd"))
+  pwd<-askpass("Please enter the SQL account password")
+
+
+#Same checks and conversions as UploadToSQLServer in Transfer_Postgres.Rmd
+convert_for_sql_server<-function(latest_fpds){
+  latest_fpds<-as.data.frame(latest_fpds)
+  #An entirely empty fiscal_year column is sometimes present; remove it
+  if("fiscal_year" %in% colnames(latest_fpds)){
+    if(all(is.na(latest_fpds$fiscal_year)))
+      latest_fpds<-latest_fpds[colnames(latest_fpds) !="fiscal_year"]
+  }
+  filecheck<-data.frame(colname=colnames(latest_fpds))
+  filecheck$maxlen<-NULL
+  for(c in 1:nrow(filecheck)){
+    filecheck$maxlen[c]<-max(nchar(as.character(latest_fpds[,filecheck$colname[c]])),na.rm=TRUE)
+  }
+  filecheck$importtype<-sapply(latest_fpds,function(x) class(x)[1])
+  t<-read_and_join_experiment(filecheck,"ETL_Postgres_sizetype.csv",directory="ImportAids//",skip_check_var = "varcharsize",
+                              path="offline")
+  if(nrow(t %>% filter (destinationtype %in% c("varchar","nvarchar") & maxlen>varcharsize))>0){
+    View(t %>% filter (destinationtype %in% c("varchar","nvarchar") & maxlen>varcharsize))
+    stop("Column length will lead to truncation")
+  }
+  #Numbers
+  for(c in t$colname[t$destinationtype %in% c("decimal","int","bigint","smallint")& t$importtype=="character"]){
+    if(any(!is.na(latest_fpds[,c])& is.na(text_to_number(latest_fpds[,c]))))
+      stop(paste("Conversion to number failed for",c))
+    latest_fpds[,c]<-text_to_number(latest_fpds[,c])
+  }
+  #Date-only columns
+  for(c in t$colname[t$destinationtype %in% c("date")& t$importtype=="character"]){
+    if(any(!is.na(latest_fpds[,c])& is.na(as.Date(latest_fpds[,c]))))
+      stop(paste("Conversion to date failed for",c))
+    latest_fpds[,c]<-as.Date(latest_fpds[,c])
+  }
+  #Date-times, keeping the time, with no time zone shift
+  for(c in t$colname[t$destinationtype %in% c("datetime2")& t$importtype=="character"]){
+    newval<-ymd_hms(latest_fpds[,c], truncated=3, tz="UTC", quiet=TRUE)
+    if(any(!is.na(latest_fpds[,c]) & latest_fpds[,c]!="" & is.na(newval)))
+      stop(paste("Conversion to date-time failed for",c))
+    latest_fpds[,c]<-newval
+  }
+  #Bits
+  for(c in t$colname[t$destinationtype %in% c("bit")& t$importtype!="bit"]){
+    newval<-text_to_bit(latest_fpds[,c])
+    if(any(!is.na(latest_fpds[,c])&  !latest_fpds[,c] %in% c("",":") & is.na(newval)))
+      stop(paste("Conversion to bit failed for",c))
+    latest_fpds[,c]<-newval
+  }
+  latest_fpds
+}
+
+pgcon<-connect_postgres()
+print(c("Sample download start", format(Sys.time(), "%c")))
+sample_rows<-dbGetQuery(pgcon, "SELECT p.*, s.sweep_stratum
+  FROM raw.source_procurement_transaction p
+  INNER JOIN helper.updated_at_sample s
+    on lower(p.detached_award_proc_unique)=lower(s.contract_transaction_unique_key)")
+save(sample_rows, file=file.path(path,sweepdir,"updated_at_sample.rda"))
+# load(file.path(path,sweepdir,"updated_at_sample.rda"))
+print(c("Sample download complete", nrow(sample_rows), format(Sys.time(), "%c")))
+
+#sweep_stratum isn't in ETL_Postgres_sizetype.csv, so it is set aside during the conversion
+stratum<-sample_rows$sweep_stratum
+upload<-convert_for_sql_server(sample_rows[colnames(sample_rows)!="sweep_stratum"])
+upload$sweep_stratum<-stratum
+
+started<-Sys.time()
+vmcon <- dbConnect(odbc(),
+                   Driver = "SQL Server",
+                   Server = "vmsqldiig.database.windows.net",
+                   Database = "CSIS360",
+                   UID = login,
+                   PWD =pwd)
+#The old "SQL Server" driver reports a column missing from the table as "Invalid Descriptor
+#Index" rather than naming it, so check the names first and stop with a readable list.
+table_cols<-dbListFields(vmcon, Id(schema="ETL", table="updated_at_sample"))
+missing_cols<-setdiff(colnames(upload), table_cols)
+if(length(missing_cols)>0){
+  dbDisconnect(vmcon)
+  stop(paste("Columns not in ETL.updated_at_sample:", paste(missing_cols, collapse=", ")))
+}
+dbAppendTable(conn = vmcon,
+              name = SQL('"ETL"."updated_at_sample"'),
+              value = upload)
+#Rows commit only when the connection is closed
+dbDisconnect(vmcon)
+minutes<-as.numeric(difftime(Sys.time(), started, units="mins"))
+print(c("Sample upload complete", nrow(upload), "rows", sprintf("%.1f min", minutes), format(Sys.time(), "%c")))
+```
+
+Then in SQL Server:
+```
+EXEC ETL.SP_Postgres_UpdatedAtSampleCompare
+```
+It returns three result sets: rows changed per group (with and without letter-case-only
+changes), rows changed per group and column, and up to three before/after examples per
+group and column. Save the output (Results to Text) before dropping ETL.updated_at_sample.
+To rerun the upload, empty the table first with `TRUNCATE TABLE ETL.updated_at_sample`.
+
+# Upload the backfill list to SQL Server
+One fiscal year at a time, in chunks of `chunk_rows`. Each chunk commits on its own
+(the connection is closed after it), and a progress file lets a stopped run resume.
+Create ETL.postgres_updated_at_backfill first (see step 4 above).
+```{r UploadBackfill}
+if(!exists("login"))
+  login<-askpass("Please enter the SQL login account")
+if(!exists("pwd"))
+  pwd<-askpass("Please enter the SQL account password")
+
+chunk_rows<-500000
+pgcon<-connect_postgres()
+fy_list<-dbGetQuery(pgcon, "SELECT DISTINCT fiscal_year FROM helper.updated_at_sweep
+                            WHERE sweep_class='backfill' ORDER BY 1")$fiscal_year
+
+#Progress log: one row per fiscal year, "done" or the number of chunks already sent.
+#Delete the file to start over.
+progress_file<-file.path(path,sweepdir,"backfill_progress.csv")
+if(file.exists(progress_file)){
+  progress<-read.csv(progress_file, colClasses="character")
+} else progress<-data.frame(fy=character(), chunks_sent=character())
+save_progress<-function(fy, chunks_sent){
+  progress<<-rbind(progress[progress$fy!=as.character(fy),],
+                   data.frame(fy=as.character(fy), chunks_sent=as.character(chunks_sent)))
+  write.csv(progress, progress_file, row.names=FALSE)
+}
+
+all_started<-Sys.time()
+uploaded_total<-0
+for(fy in fy_list){
+  done<-progress$chunks_sent[progress$fy==as.character(fy)]
+  if(length(done)>0 && done=="done"){
+    print(c("FY", fy, "already uploaded, skipping"))
+    next
+  }
+  chunks_sent<-if(length(done)>0) as.integer(done) else 0
+
+  where<-if(is.na(fy)) "fiscal_year IS NULL" else paste0("fiscal_year = ", fy)
+  #Ordered, so a resumed year skips exactly the chunks already sent
+  rows<-dbGetQuery(pgcon, paste0("SELECT contract_transaction_unique_key, fpds_last_modified, updated_at
+                                  FROM helper.updated_at_sweep
+                                  WHERE sweep_class='backfill' AND ", where,
+                                 " ORDER BY contract_transaction_unique_key"))
+  n_chunks<-ceiling(nrow(rows)/chunk_rows)
+  print(c("FY", fy, format(nrow(rows), big.mark=","), "rows in", n_chunks, "chunks",
+          format(Sys.time(), "%c")))
+
+  k<-chunks_sent
+  while(k < n_chunks){
+    k<-k+1
+    chunk<-rows[((k-1)*chunk_rows+1):min(k*chunk_rows, nrow(rows)), , drop=FALSE]
+    started<-Sys.time()
+    vmcon <- dbConnect(odbc(),
+                       Driver = "SQL Server",
+                       Server = "vmsqldiig.database.windows.net",
+                       Database = "CSIS360",
+                       UID = login,
+                       PWD =pwd)
+    dbAppendTable(conn = vmcon,
+                  name = SQL('"ETL"."postgres_updated_at_backfill"'),
+                  value = chunk)
+    #Rows commit only when the connection is closed
+    dbDisconnect(vmcon)
+    save_progress(fy, k)
+    uploaded_total<-uploaded_total+nrow(chunk)
+    minutes<-as.numeric(difftime(Sys.time(), started, units="mins"))
+    all_minutes<-as.numeric(difftime(Sys.time(), all_started, units="mins"))
+    print(c("  chunk", k, "of", n_chunks, format(nrow(chunk), big.mark=","), "rows",
+            sprintf("%.1f min", minutes),
+            sprintf("%.0f rows/min", nrow(chunk)/max(minutes, 0.01)),
+            sprintf("overall %.0f rows/min", uploaded_total/max(all_minutes, 0.01))))
+  }
+  save_progress(fy, "done")
+}
+print(c("Backfill upload complete", format(uploaded_total, big.mark=","), "rows", format(Sys.time(), "%c")))
+```
+
+Then in SQL Server:
+```
+EXEC ETL.SP_Postgres_UpdatedAtBackfill
+```
+
+# Stage the recheck rows for the regular download
+This rebuilds helper.rows_to_sync (the regular download's staging table) with the full
+recheck rows, in the same layout. It is a second pass over the USAspending table.
+
+Then, in Transfer_Postgres.Rmd's TransferRows chunk, set:
+
+* `postgresdir<-"Postgres_updated_at_sweep"` (a fresh folder, so no earlier files are re-uploaded)
+* `incremental<-FALSE` and `rebuild_staging<-FALSE` (keep this staging table)
+
+and run that chunk, then UploadToSQLServer, then ETL.SP_TransferPostgres from Section 1.
+Section 10 sees last_modified matching and Contract.FPDS.updated_at NULL, so it fully
+updates each of these rows and records its updated_at.
+```{r StageRecheck}
+pgcon<-connect_postgres()
+fy_sql<-"extract(year from p.action_date::date + interval '3 months')"
+sql<-paste0("CREATE TABLE helper.rows_to_sync AS
+  SELECT p.*,
+    'C' AS correction_delete_ind,   --every recheck row is already in SQL Server
+    ",fy_sql,"::int AS sync_fy,
+    extract(month from p.action_date::date)::int AS sync_month
+  FROM raw.source_procurement_transaction p
+  INNER JOIN helper.updated_at_sweep s
+    on lower(p.detached_award_proc_unique)=lower(s.contract_transaction_unique_key)
+  WHERE s.sweep_class='recheck'")
+dbExecute(pgcon, "SET work_mem = '1GB'")
+print(c("Recheck staging start", format(Sys.time(), "%c")))
+dbExecute(pgcon, "DROP TABLE IF EXISTS helper.rows_to_sync")
+dbExecute(pgcon, sql)
+dbExecute(pgcon, "CREATE INDEX rows_to_sync_fy_month_idx ON helper.rows_to_sync (sync_fy, sync_month)")
+dbExecute(pgcon, "CLUSTER helper.rows_to_sync USING rows_to_sync_fy_month_idx")
+dbExecute(pgcon, "ANALYZE helper.rows_to_sync")
+dbExecute(pgcon, "RESET work_mem")
+print(c("Recheck staging complete", format(Sys.time(), "%c")))
+print(dbGetQuery(pgcon, "SELECT sync_fy, count(*) AS rows_to_sync FROM helper.rows_to_sync GROUP BY 1 ORDER BY 1"))
+```

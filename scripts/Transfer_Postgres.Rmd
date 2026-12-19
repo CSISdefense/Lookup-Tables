@@ -273,8 +273,13 @@ if(rebuild_staging){
   #New rows are missing from the CTU list; modified rows were changed in USAspending after the
   #last_modified_date recorded in SQL Server. lower() matches keys the same way SQL Server's
   #case-insensitive collation does, and is used the same way in the deleted-row query below.
+  #correction_delete_ind labels each row the way the FPDS delta files do: 'I' for a CTU that
+  #isn't in SQL Server yet (step 11 inserts it), 'C' for a correction to one that is (step 10
+  #updates it). Deleted CTUs ('D') are listed separately in the Unmatched chunk below.
+  #ETL.SP_Postgres_TransferStatus counts the staged rows by this label and IsTransferred.
   sql<-paste0(" CREATE TABLE helper.rows_to_sync AS
    SELECT p.*,
+     CASE WHEN c.contract_transaction_unique_key IS NULL THEN 'I' ELSE 'C' END AS correction_delete_ind,
      ",fy_sql,"::int AS sync_fy,
      extract(month from p.action_date::date)::int AS sync_month
    FROM raw.source_procurement_transaction p
