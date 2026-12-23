@@ -1,0 +1,76 @@
+﻿
+
+====================================================
+Starting ETL.SP_FPDSdelta_1_Prepare
+Start Time: 2026-12-20 13:50:01
+Total record to process: 4365677
+====================================================
+correction_delete_ind	istransferred	n_rows
+NULL	0	482332
+C	0	3770811
+D	0	112534
+
+
+
+
+
+
+
+
+
+correction_delete_ind	istransferred	isoutdatedduplicate	n_rows
+NULL	0	0	482332
+C	0	0	3770811
+D	0	0	112534
+
+
+
+ctu_n	correction_delete_ind	IsTransferred	IsOutdatedDuplicate	
+482332	NULL	0	0	No Contract.FPDS date
+362806	C	0	0	ETL.FPDSdelta newer
+3408005	C	0	0	Match
+110435	D	0	0	ETL.FPDSdelta newer
+2099	D	0	0	No Contract.FPDS date
+
+
+
+contract_transaction_unique_key	correction_delete_ind	fd_last_modified_date	fd_isoutdatedduplicate	fddup_last_modified_date	fddup_isoutdatedduplicate
+
+
+
+
+
+
+
+
+
+
+
+ctu_n	correction_delete_ind	IsTransferred	IsOutdatedDuplicate	
+482332	NULL	0	0	No Contract.FPDS date
+362806	C	0	0	ETL.FPDSdelta newer
+3408005	C	0	0	Match
+110435	D	0	0	ETL.FPDSdelta newer
+2099	D	0	0	No Contract.FPDS date
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+====================================================
+ETL.SP_FPDSdelta_1_Prepare COMPLETE
+====================================================
+Total Rows Prepared: 4365677
+Total Duration: 34 minutes
+Average Speed: 128402 rows/minute
+End Time: 2026-12-20 14:24:03
+====================================================

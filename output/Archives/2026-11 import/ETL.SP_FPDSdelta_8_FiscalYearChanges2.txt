@@ -2,35 +2,35 @@
 
 ====================================================
 Starting ETL.SP_FPDSdelta_8_FiscalYearChanges
-Start Time: 2026-06-16 03:08:54
-Total fiscal year changes to process: 22
+Start Time: 2026-12-21 09:45:16
+Total fiscal year changes to process: 2
 ====================================================
 8A) Update into Errorlogging.fpdsfiscalyearchange start
-2026-06-16 03:08:54.467
+2026-12-21 09:45:16.520
 
 
 
 8A) Update into Errorlogging.fpdsfiscalyearchange end
-2026-06-16 03:08:54.747
+2026-12-21 09:45:18.030
 
 8B) insert into Errorlogging.fpdsfiscalyearchange start
-2026-06-16 03:08:54.747
+2026-12-21 09:45:18.030
 
 
 
 8B) insert into Errorlogging.fpdsfiscalyearchange end
-2026-06-16 03:13:14.093
+2026-12-21 09:51:28.557
 
 8C) Update into contract.CSIStransactionID start
-2026-06-16 03:13:14.093
+2026-12-21 09:51:28.557
 
 
 
 8C) Update into contract.CSIStransactionID end
-2026-06-16 03:13:17.887
+2026-12-21 09:51:32.313
 
 8D) Execute ETL.Sp_LogFPDSfiscalYearChange start
-2026-06-16 03:13:17.887
+2026-12-21 09:51:32.313
 
 
 
@@ -53,15 +53,15 @@ Total fiscal year changes to process: 22
 
 
 8D) Execute ETL.Sp_LogFPDSfiscalYearChange end
-2026-06-16 03:16:25.777
+2026-12-21 09:53:18.413
 
 8E) Delete into Errorlogging.fpdsfiscalyearchange start
-2026-06-16 03:16:25.777
+2026-12-21 09:53:18.413
 
 
 
 8E) Delete into Errorlogging.fpdsfiscalyearchange end
-2026-06-16 03:16:27.623
+2026-12-21 09:53:21.763
 
 
 
@@ -69,8 +69,8 @@ Total fiscal year changes to process: 22
 ====================================================
 ETL.SP_FPDSdelta_8_FiscalYearChanges COMPLETE
 ====================================================
-Total Fiscal Year Changes Present: 22
-Total Duration: 13 minutes
-Average Speed: 1 changes/minute
-End Time: 2026-06-16 03:21:28
+Total Fiscal Year Changes Present: 2
+Total Duration: 14 minutes
+Average Speed: 0 changes/minute
+End Time: 2026-12-21 09:59:32
 ====================================================

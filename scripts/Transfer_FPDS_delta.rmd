@@ -65,7 +65,7 @@ if(dir.exists("C:\\Users\\grego\\Repositories\\USAspending-local\\")){
   path <- "C:/Users/CBarrie/OneDrive/Documents/USAspending-local/"   
   stop("USAspending-local dir location unknown")
 }
-deltadir<-"FY(All)FY(All)_All_Contracts_Delta_20261106"
+deltadir<-"FY(All)_All_Contracts_Delta_20261216"
 
 ```
 
@@ -246,7 +246,8 @@ The 25k interval is due to hitting  OBDC upload errors with no details
 #### Past upload time log:
 
 -   2025-08-19 upload: 3.13M rows. Started 07:23 finished 11:33.
--   2025-11-26 upload; 3,50M rows, two batches: 23:23 to 00:18 & 09:08
+-   2025-11-26 upload; 3.50M rows, two batches: 23:23 to 00:18 & 09:08
+-   2026-12-19 upload; 4.77M rows, Started 08:09 finished 13:04
     to 12:43
 
 ```{r uploadtoSQL}
