@@ -307,7 +307,8 @@ CREATE TABLE [ETL].[FPDSdelta](
 	[correction_delete_ind] [varchar](1) NULL,
 	[IsTransferred] [bit] NOT NULL,
 	[temp_uei] [varchar](12) NULL,
-	[IsOutdatedDuplicate] [bit] NOT NULL
+	[IsOutdatedDuplicate] [bit] NOT NULL,
+	[delta_file_date] [date] NULL
 ) ON [PRIMARY]
 GO
 SET ANSI_PADDING ON

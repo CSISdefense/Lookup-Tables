@@ -1,0 +1,177 @@
+---
+title: "FPDS delta oddities: examples for USAspending"
+output: html_document
+---
+
+<!-- Written by Claude (Opus 5.5) at Greg's direction, 2026-12-23; see AI_CONTRIBUTIONS.md. -->
+
+# Purpose
+
+Find clear examples of delta-file entries that are hard to explain, to share with
+USAspending. Everything here comes from the **raw delta CSV files as published**. Nothing
+is read from SQL Server or from the .rda files, which have our own type conversions
+applied (dates become Date, which drops the time). So no example reflects a change made
+after import.
+
+Only nine columns are read, all as text, so each 2 GB file reads in a few minutes.
+
+Three kinds of oddity are checked:
+
+- **A. Old entries in a new delta.** Rows whose last_modified_date is earlier than the
+  previous delta's file date. If the delta lists changes since the previous file, why are
+  these here?
+- **B. Dates that go backwards.** CTUs in both deltas whose last_modified_date in the
+  newer file is earlier than in the older file.
+- **C. Conflicting repeats.** CTUs listed more than once in the same delta with a different
+  correction_delete_ind or last_modified_date (for example, both C and D).
+
+Each example includes usaspending_permalink, so a reader can open the award page.
+
+```{r setup}
+library(dplyr)
+library(readr)
+library(lubridate)
+
+if(dir.exists("C:\\Users\\grego\\Repositories\\USAspending-local\\")){
+  path<-"C:\\Users\\grego\\Repositories\\USAspending-local\\"
+} else if(dir.exists("D:\\Users\\Greg\\Repositories\\USAspending-local\\")) {
+  path<-"D:\\Users\\Greg\\Repositories\\USAspending-local\\"
+} else if(dir.exists("F:\\Users\\Greg\\Repositories\\USAspending-local\\")) {
+  path<-"F:\\Users\\Greg\\Repositories\\USAspending-local\\"
+} else if(dir.exists("C:\\Users\\grego\\Repos\\USAspending-local\\")) {
+  path<-"C:\\Users\\grego\\Repos\\USAspending-local\\"
+} else{
+  stop("USAspending-local dir location unknown")
+}
+
+#The newer delta and the one before it (both must still have their .csv files)
+new_deltadir<-"FY(All)_All_Contracts_Delta_20261216"
+old_deltadir<-"FY(All)_All_Contracts_Delta_20261106"
+#Date of the older delta file, from its file names (FY(All)_All_Contracts_Delta_20261107_1.csv)
+old_file_date<-as.Date("2026-11-07")
+
+#How many examples to keep per kind of oddity
+examples_per_kind<-25
+```
+
+## Read the raw files
+
+```{r read_raw}
+keep_cols<-c("correction_delete_ind","contract_transaction_unique_key",
+             "award_id_piid","modification_number","action_date",
+             "action_date_fiscal_year","initial_report_date","last_modified_date",
+             "usaspending_permalink")
+
+#Reads every .csv in a delta folder: only keep_cols, all as text, exactly as published
+read_delta<-function(deltadir){
+  files<-list.files(file.path(path,deltadir), pattern="\\.csv$")
+  out<-NULL
+  for(f in files){
+    print(c(deltadir, f, "Read Start", format(Sys.time(), "%c")))
+    one<-read_csv(file.path(path,deltadir,f),
+                  col_select = all_of(keep_cols),
+                  col_types = cols(.default = col_character()),
+                  na = character())   #keep blanks as "" so a blank indicator stays visible
+    one$delta_file<-f
+    out<-bind_rows(out, one)
+  }
+  #Parsed copy for comparisons; the text column is kept for quoting exactly
+  out$last_modified_parsed<-ymd_hms(out$last_modified_date, quiet=TRUE)
+  out
+}
+
+new_delta<-read_delta(new_deltadir)
+old_delta<-read_delta(old_deltadir)
+
+#Overview: rows by indicator ("" is blank)
+print(count(new_delta, correction_delete_ind))
+print(count(old_delta, correction_delete_ind))
+#Any timestamps that didn't parse would be left out of the comparisons below
+print(c("Unparsed last_modified_date:", sum(is.na(new_delta$last_modified_parsed)),
+        sum(is.na(old_delta$last_modified_parsed))))
+```
+
+## A. Old entries in the new delta
+
+```{r kind_a}
+old_entries<-new_delta %>%
+  filter(as.Date(last_modified_parsed) < old_file_date)
+
+#How many, by indicator and the year they were last modified
+print(old_entries %>%
+        mutate(last_modified_year=year(last_modified_parsed)) %>%
+        count(correction_delete_ind, last_modified_year) %>%
+        arrange(correction_delete_ind, last_modified_year), n=100)
+
+#Examples: the oldest ones per indicator, since those are the hardest to explain
+examples_a<-old_entries %>%
+  group_by(correction_delete_ind) %>%
+  arrange(last_modified_parsed, .by_group=TRUE) %>%
+  slice_head(n=examples_per_kind) %>%
+  ungroup() %>%
+  mutate(oddity=paste("A: last_modified_date before", old_file_date))
+```
+
+## B. Dates that go backwards between deltas
+
+```{r kind_b}
+#Latest entry per CTU in each delta, so repeats within a file don't multiply rows
+latest<-function(d) d %>%
+  group_by(contract_transaction_unique_key) %>%
+  slice_max(last_modified_parsed, n=1, with_ties=FALSE) %>%
+  ungroup()
+
+backwards<-inner_join(latest(new_delta), latest(old_delta),
+                      by="contract_transaction_unique_key",
+                      suffix=c("", "_older_delta")) %>%
+  filter(last_modified_parsed < last_modified_parsed_older_delta)
+
+print(c("CTUs whose last_modified_date went backwards:", nrow(backwards)))
+print(count(backwards, correction_delete_ind, correction_delete_ind_older_delta))
+
+examples_b<-backwards %>%
+  arrange(last_modified_parsed - last_modified_parsed_older_delta) %>%  #largest step back first
+  slice_head(n=examples_per_kind) %>%
+  mutate(oddity="B: earlier last_modified_date than in the previous delta")
+```
+
+## C. Conflicting repeats within the new delta
+
+```{r kind_c}
+conflicting_ctu<-new_delta %>%
+  group_by(contract_transaction_unique_key) %>%
+  filter(n()>1 &
+           (n_distinct(correction_delete_ind)>1 | n_distinct(last_modified_date)>1)) %>%
+  ungroup()
+
+print(c("CTUs listed more than once with different values:",
+        n_distinct(conflicting_ctu$contract_transaction_unique_key)))
+#Which combinations of indicators occur (e.g. "C,D")
+print(conflicting_ctu %>%
+        group_by(contract_transaction_unique_key) %>%
+        summarise(indicators=paste(sort(unique(correction_delete_ind)), collapse=",")) %>%
+        count(indicators))
+
+#Every row for the first few CTUs, so each example shows the whole conflict
+example_ctus<-head(unique(conflicting_ctu$contract_transaction_unique_key), examples_per_kind)
+examples_c<-conflicting_ctu %>%
+  filter(contract_transaction_unique_key %in% example_ctus) %>%
+  arrange(contract_transaction_unique_key, last_modified_parsed) %>%
+  mutate(oddity="C: same CTU repeated with different values")
+```
+
+## Save the examples
+
+```{r save}
+examples<-bind_rows(examples_a, examples_b, examples_c) %>%
+  select(oddity, contract_transaction_unique_key, correction_delete_ind,
+         last_modified_date, any_of(c("correction_delete_ind_older_delta",
+                                      "last_modified_date_older_delta")),
+         initial_report_date, action_date, action_date_fiscal_year,
+         award_id_piid, modification_number, delta_file, usaspending_permalink)
+
+out_file<-file.path("..","output",paste0("FPDSdelta_oddity_examples_",
+                                         sub(".*_", "", new_deltadir), ".csv"))
+write_csv(examples, out_file, na="")
+print(c("Saved", nrow(examples), "example rows to", out_file))
+```
