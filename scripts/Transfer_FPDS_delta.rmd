@@ -46,6 +46,7 @@ library(odbc)
 library(askpass)
 library(DBI)
 library(numbers)
+library(lubridate)
 
 
 if(!exists("login"))
@@ -159,7 +160,8 @@ for (f in 1:length(file.list)){
     if (numbers::mod(c,50) == 0) print(c)
     filecheck$maxlen[c]<-max(sapply(fd[,filecheck$colname[c]],nchar),na.rm=TRUE)
   }
-  filecheck$importtype<-sapply(fd,class)
+  #Date-times have two classes (POSIXct, POSIXt); keep the first so the result is a simple vector
+  filecheck$importtype<-sapply(fd,function(x) class(x)[1])
   t<-read_and_join_experiment(filecheck,"ETL_FPDSdelta_sizetype.csv",directory="ImportAids//",skip_check_var = "varcharsize",
                               path="offline",missing_file = "output//missing_FPDSdelta_matches.csv")
   # t$varcharsize<-text_to_number(t$varcharsize)
@@ -196,12 +198,29 @@ for (f in 1:length(file.list)){
       stop(paste("Number overflows tinyint for",c))
     t$importtype[t$colname==c]<-t$destinationtype[t$colname==c]
   }
-  #Handle dates
-  for(c in t$colname[t$destinationtype %in% c("date","datetime2")& t$importtype=="character"]){
-    if(any(!is.na(fd[,c])& 
-           is.na(as.Date(fd[,c]))))
+  #Handle date-times: keep the time. Before 2026-12-23 these went through as.Date(), which
+  #dropped the time whenever read_csv left the column as text. truncated=3 also accepts
+  #date-only values. Source times are UTC (they end in +00), so UTC means no shift.
+  for(c in t$colname[t$destinationtype %in% c("datetime2")& t$importtype=="character"]){
+    newval<-ymd_hms(fd[,c], truncated=3, tz="UTC", quiet=TRUE)
+    if(any(!is.na(fd[,c]) & fd[,c]!="" & is.na(newval)))
+      stop(paste("Conversion to date-time failed for",c))
+    fd[,c]<-newval
+    t$importtype[t$colname==c]<-t$destinationtype[t$colname==c]
+  }
+  #Handle date-only columns. Stop rather than silently drop a time: if a date column
+  #starts carrying times, change its destination type to datetime2 (sizetype file and table).
+  for(c in t$colname[t$destinationtype %in% c("date")& t$importtype %in% c("character","POSIXct")]){
+    if(t$importtype[t$colname==c]=="POSIXct")
+      has_time<-!is.na(fd[,c]) & format(fd[,c], "%H:%M:%S", tz="UTC")!="00:00:00"
+    else
+      has_time<-!is.na(fd[,c]) & grepl("[0-9]{2}:[0-9]{2}", fd[,c]) & !grepl("00:00:00", fd[,c])
+    if(any(has_time))
+      stop(paste("Date column",c,"has times that would be lost; change its destination to datetime2"))
+    newval<-as.Date(fd[,c])
+    if(any(!is.na(fd[,c]) & is.na(newval)))
       stop(paste("Conversion to date failed for",c))
-    fd[,c]<-as.Date(fd[,c])
+    fd[,c]<-newval
     t$importtype[t$colname==c]<-t$destinationtype[t$colname==c]
   }
   #Handle bits
@@ -221,7 +240,12 @@ for (f in 1:length(file.list)){
   if(any(!t$destinationtype %in% handled_destination)){
     stop(paste("Unknown destination type ",t$destinationtype[!t$destinationtype %in% handled_destination]))
   }
-  
+
+  #Record which published file each row came from. The date in the file name orders the
+  #monthly deltas, which helps when two deltas disagree about the same transaction.
+  fd$USAspending_file_name<-file.list[f]
+  fd$delta_file_date<-as.Date(sub(".*_Delta_([0-9]{8}).*", "\\1", file.list[f]), "%Y%m%d")
+
   save(fd,file=file.path(path,deltadir,save_file))
   print(c("File",file.list[f],"Error Checking Stop", format(Sys.time(), "%c")))
   }
@@ -258,13 +282,15 @@ for (f in 1:length(file.list)){
   load(file.path(path,deltadir,file.list[f]))
   fd<-as.data.frame(fd)
   print(c("File",file.list[f],"Upload Start", format(Sys.time(), "%c")))
+  #timezone="UTC" (odbc's default, stated here on purpose) writes date-times with no shift
   vmcon <- dbConnect(odbc(),
                      Driver = "SQL Server",
                      Server = "vmsqldiig.database.windows.net",
                      Database = "CSIS360",
                      UID = login,
-                     PWD =pwd)
-  
+                     PWD =pwd,
+                     timezone = "UTC")
+
     interval<-25000
     rowcount<-nrow(fd)
     #Roughy 12 minutes per 100k interval, so two hours per file.

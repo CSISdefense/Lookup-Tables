@@ -180,18 +180,15 @@ print(dbGetQuery(pgcon, paste0("SELECT ", stratum_sql, " AS sweep_stratum, count
                                 GROUP BY 1 ORDER BY 1")))
 ```
 
-## Download the sampled rows in full and upload them to SQL Server
-First create ETL.updated_at_sample in SQL Server (DIIGsql/SQL/ETL.updated_at_sample.Table.sql)
-and deploy ETL.SP_Postgres_UpdatedAtSampleCompare.
-
-The download reads the USAspending table once to find the sampled keys (like the other
+## Download the sampled rows in full from upload them to SQL Server
+The download reads the Postgres USAspending table once to find the sampled keys (like the other
 passes, it may take a while). The rows are saved to updated_at_sample.rda, so a failed
 upload can be rerun from the file: skip the dbGetQuery line and use the load() line instead.
 
 The type conversions are copied from the UploadToSQLServer chunk in Transfer_Postgres.Rmd,
 so the sample goes in exactly as a regular upload would. If that chunk's conversions
 change, change convert_for_sql_server to match.
-```{r UploadSample}
+```{r DowbkiadSample}
 if(!exists("login"))
   login<-askpass("Please enter the SQL login account")
 if(!exists("pwd"))
@@ -224,18 +221,30 @@ convert_for_sql_server<-function(latest_fpds){
       stop(paste("Conversion to number failed for",c))
     latest_fpds[,c]<-text_to_number(latest_fpds[,c])
   }
-  #Date-only columns
+  #A clock time such as 10:33 or 10:33:54.123456
+  time_part<-"[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?"
+  #Date-only columns: stop rather than silently drop a time
   for(c in t$colname[t$destinationtype %in% c("date")& t$importtype=="character"]){
-    if(any(!is.na(latest_fpds[,c])& is.na(as.Date(latest_fpds[,c]))))
+    x<-latest_fpds[,c]
+    has_time<-!is.na(x) & grepl(time_part, x) &
+      !grepl("00:00(:00(\\.0+)?)?(Z|[+-]00(:?00)?)?$", x)
+    if(any(has_time))
+      stop(paste("Date column",c,"has times that would be lost; change its destination to datetime2"))
+    if(any(!is.na(x) & is.na(as.Date(x))))
       stop(paste("Conversion to date failed for",c))
-    latest_fpds[,c]<-as.Date(latest_fpds[,c])
+    latest_fpds[,c]<-as.Date(x)
   }
-  #Date-times, keeping the time, with no time zone shift
+  #Date-times: check each value, then send the text without its +00 offset and let SQL
+  #Server convert it (exact; an R date-time can be a microsecond off). Blanks become NA.
   for(c in t$colname[t$destinationtype %in% c("datetime2")& t$importtype=="character"]){
-    newval<-ymd_hms(latest_fpds[,c], truncated=3, tz="UTC", quiet=TRUE)
-    if(any(!is.na(latest_fpds[,c]) & latest_fpds[,c]!="" & is.na(newval)))
+    x<-latest_fpds[,c]
+    x[!is.na(x) & x==""]<-NA
+    if(any(!is.na(x) & is.na(ymd_hms(x, truncated=3, tz="UTC", quiet=TRUE))))
       stop(paste("Conversion to date-time failed for",c))
-    latest_fpds[,c]<-newval
+    has_offset<-!is.na(x) & grepl(paste0(time_part,"(Z|[+-][0-9]{2}(:?[0-9]{2})?)$"), x)
+    if(any(has_offset & !grepl(paste0(time_part,"(Z|[+-]00(:?00)?)$"), x)))
+      stop(paste("Time zone other than UTC in",c))
+    latest_fpds[,c]<-sub(paste0("(",time_part,")(Z|[+-]00(:?00)?)$"), "\\1", x)
   }
   #Bits
   for(c in t$colname[t$destinationtype %in% c("bit")& t$importtype!="bit"]){
@@ -257,6 +266,13 @@ save(sample_rows, file=file.path(path,sweepdir,"updated_at_sample.rda"))
 # load(file.path(path,sweepdir,"updated_at_sample.rda"))
 print(c("Sample download complete", nrow(sample_rows), format(Sys.time(), "%c")))
 
+```
+
+## Upload Sample to SQL
+First create ETL.updated_at_sample in SQL Server (DIIGsql/SQL/ETL.updated_at_sample.Table.sql)
+and deploy ETL.SP_Postgres_UpdatedAtSampleCompare.
+
+```{r UploadRows}
 #sweep_stratum isn't in ETL_Postgres_sizetype.csv, so it is set aside during the conversion
 stratum<-sample_rows$sweep_stratum
 upload<-convert_for_sql_server(sample_rows[colnames(sample_rows)!="sweep_stratum"])
@@ -376,6 +392,141 @@ Then in SQL Server:
 ```
 EXEC ETL.SP_Postgres_UpdatedAtBackfill
 ```
+
+# Restore midnight last_modified_date times (one time)
+Added 2026-12-23. Older Contract.FPDS rows lost the time on last_modified_date and show
+exactly midnight, which is why several steps compare last_modified by day. USAspending's
+copy still has the time. This copies it back for rows where the **date already matches**,
+so only the time of day changes.
+
+Steps:
+
+1. Make sure helper.contract_fpds_ctu_list is reasonably current (as for the sweep above).
+2. BuildTimeRepair, then TimeRepairCounts. Look at the counts before going on.
+3. Create ETL.postgres_last_modified_repair in SQL Server
+   (DIIGsql/SQL/ETL.postgres_last_modified_repair.Table.sql) and deploy
+   ETL.SP_Postgres_LastModifiedTimeRepair.
+4. UploadTimeRepair, then `EXEC ETL.SP_Postgres_LastModifiedTimeRepair` in SQL Server.
+5. Refresh helper.contract_fpds_ctu_list before the next regular download, so it sees
+   the restored times.
+
+Rows whose Postgres date differs from SQL Server's are not touched here: they have a
+newer last_modified and the regular download handles them.
+```{r BuildTimeRepair}
+pgcon<-connect_postgres()
+sql<-"CREATE TABLE helper.last_modified_time_repair AS
+  SELECT c.contract_transaction_unique_key,
+    c.fiscal_year,
+    to_char(c.last_modified_date, 'YYYY-MM-DD HH24:MI:SS.US') AS fpds_last_modified,
+    to_char(p.last_modified::timestamp, 'YYYY-MM-DD HH24:MI:SS.US') AS postgres_last_modified
+  FROM raw.source_procurement_transaction p
+  INNER JOIN helper.contract_fpds_ctu_list c
+    on lower(p.detached_award_proc_unique)=lower(c.contract_transaction_unique_key)
+  WHERE c.last_modified_date::time = '00:00:00'                   --SQL Server lost the time
+    AND p.last_modified::timestamp::date = c.last_modified_date::date  --same day
+    AND p.last_modified::timestamp::time <> '00:00:00'             --USAspending has a time"
+
+dbExecute(pgcon, "SET work_mem = '1GB'")
+print(c("Time repair pass start", format(Sys.time(), "%c")))
+dbExecute(pgcon, "DROP TABLE IF EXISTS helper.last_modified_time_repair")
+dbExecute(pgcon, sql)
+dbExecute(pgcon, "CREATE INDEX last_modified_time_repair_fy_idx ON helper.last_modified_time_repair (fiscal_year)")
+dbExecute(pgcon, "ANALYZE helper.last_modified_time_repair")
+dbExecute(pgcon, "RESET work_mem")
+print(c("Time repair pass complete", format(Sys.time(), "%c")))
+```
+
+```{r TimeRepairCounts}
+pgcon<-connect_postgres()
+repair_counts<-dbGetQuery(pgcon, "SELECT fiscal_year, count(*) AS n
+                                  FROM helper.last_modified_time_repair GROUP BY 1 ORDER BY 1")
+print(c("Rows to repair:", format(sum(repair_counts$n), big.mark=",")))
+print(repair_counts, n=100)
+#Midnight rows in the CTU list that can't be repaired here (no same-day time in Postgres)
+print(dbGetQuery(pgcon, "SELECT count(*) AS midnight_in_ctu_list
+                         FROM helper.contract_fpds_ctu_list
+                         WHERE last_modified_date::time = '00:00:00'"))
+```
+
+Upload in the same chunked, resumable way as the backfill list above.
+```{r UploadTimeRepair}
+if(!exists("login"))
+  login<-askpass("Please enter the SQL login account")
+if(!exists("pwd"))
+  pwd<-askpass("Please enter the SQL account password")
+
+chunk_rows<-500000
+pgcon<-connect_postgres()
+fy_list<-dbGetQuery(pgcon, "SELECT DISTINCT fiscal_year FROM helper.last_modified_time_repair
+                            ORDER BY 1")$fiscal_year
+
+#Progress log: one row per fiscal year, "done" or the number of chunks already sent.
+#Delete the file to start over.
+repair_progress_file<-file.path(path,sweepdir,"time_repair_progress.csv")
+if(file.exists(repair_progress_file)){
+  repair_progress<-read.csv(repair_progress_file, colClasses="character")
+} else repair_progress<-data.frame(fy=character(), chunks_sent=character())
+save_repair_progress<-function(fy, chunks_sent){
+  repair_progress<<-rbind(repair_progress[repair_progress$fy!=as.character(fy),],
+                          data.frame(fy=as.character(fy), chunks_sent=as.character(chunks_sent)))
+  write.csv(repair_progress, repair_progress_file, row.names=FALSE)
+}
+
+all_started<-Sys.time()
+uploaded_total<-0
+for(fy in fy_list){
+  done<-repair_progress$chunks_sent[repair_progress$fy==as.character(fy)]
+  if(length(done)>0 && done=="done"){
+    print(c("FY", fy, "already uploaded, skipping"))
+    next
+  }
+  chunks_sent<-if(length(done)>0) as.integer(done) else 0
+
+  where<-if(is.na(fy)) "fiscal_year IS NULL" else paste0("fiscal_year = ", fy)
+  #Ordered, so a resumed year skips exactly the chunks already sent
+  rows<-dbGetQuery(pgcon, paste0("SELECT contract_transaction_unique_key, fpds_last_modified,
+                                    postgres_last_modified
+                                  FROM helper.last_modified_time_repair
+                                  WHERE ", where,
+                                 " ORDER BY contract_transaction_unique_key"))
+  n_chunks<-ceiling(nrow(rows)/chunk_rows)
+  print(c("FY", fy, format(nrow(rows), big.mark=","), "rows in", n_chunks, "chunks",
+          format(Sys.time(), "%c")))
+
+  k<-chunks_sent
+  while(k < n_chunks){
+    k<-k+1
+    chunk<-rows[((k-1)*chunk_rows+1):min(k*chunk_rows, nrow(rows)), , drop=FALSE]
+    started<-Sys.time()
+    vmcon <- dbConnect(odbc(),
+                       Driver = "SQL Server",
+                       Server = "vmsqldiig.database.windows.net",
+                       Database = "CSIS360",
+                       UID = login,
+                       PWD =pwd)
+    dbAppendTable(conn = vmcon,
+                  name = SQL('"ETL"."postgres_last_modified_repair"'),
+                  value = chunk)
+    #Rows commit only when the connection is closed
+    dbDisconnect(vmcon)
+    save_repair_progress(fy, k)
+    uploaded_total<-uploaded_total+nrow(chunk)
+    minutes<-as.numeric(difftime(Sys.time(), started, units="mins"))
+    print(c("  chunk", k, "of", n_chunks, format(nrow(chunk), big.mark=","), "rows",
+            sprintf("%.1f min", minutes)))
+  }
+  save_repair_progress(fy, "done")
+}
+print(c("Time repair upload complete", format(uploaded_total, big.mark=","), "rows", format(Sys.time(), "%c")))
+```
+
+Then in SQL Server:
+```
+EXEC ETL.SP_Postgres_LastModifiedTimeRepair
+```
+Once the midnight count it prints is near zero, the day-level last_modified comparisons
+(FPDSdelta Prepare 1.2/1.8, FPDSdelta 10, Postgres 13, and this notebook's BuildSweep)
+can become exact comparisons.
 
 # Stage the recheck rows for the regular download
 This rebuilds helper.rows_to_sync (the regular download's staging table) with the full
