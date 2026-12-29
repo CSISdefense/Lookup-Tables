@@ -1,4 +1,4 @@
-﻿====================================================
+====================================================
 Starting ETL.Sp_FPDSdelta_6_SelectUnmatchedForeignKeys
 Start Time: 2026-12-29 15:52:02
 Total record to process: 3671260
