@@ -1,0 +1,72 @@
+﻿
+
+====================================================
+Starting ETL.SP_FPDSdelta_8_FiscalYearChanges
+Start Time: 2026-12-30 14:01:14
+Total fiscal year changes to process: 3
+====================================================
+
+
+Step 8A Complete: 0 flipped-back changes removed (Duration: 7 minutes)
+
+
+Step 8B Complete: 3 fiscal year changes logged (Duration: 5 minutes)
+
+
+Step 8C Complete: 1548 CSIStransactionID fiscal years updated (Duration: 0 minutes)
+
+
+====================================================
+Starting ETL.Sp_LogFPDSfiscalYearChange
+Start Time: 2026-12-30 14:06:41
+Logged fiscal year changes: 3228
+====================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+====================================================
+ETL.Sp_LogFPDSfiscalYearChange COMPLETE
+====================================================
+Total changes: 3228
+Total Duration: 3 minutes
+Average Speed: 1076 changes/minute
+End Time: 2026-12-30 14:09:46
+====================================================
+Step 8D Complete: ETL.Sp_LogFPDSfiscalYearChange (Duration: 3 minutes)
+
+
+status	old_fiscal_year	new_fiscal_year	fpds_fiscal_year_now	contract_transaction_unique_key	CSIStransactionID
+Applied	NULL	2027	2027	3600_3600_36C24426F0039_P00001_VA797H17D0022_0	152471595
+Applied	NULL	2027	2027	3600_3600_36C78627N0062_0_36C78622D0016_0	152547561
+Applied	NULL	2027	2027	3600_4732_36C26127F0002_0_47QSMS26D005R_0	152547071
+
+
+
+Step 8E Complete: 0 fiscal year changes not yet applied (Duration: 7 minutes)
+ 
+====================================================
+ETL.SP_FPDSdelta_8_FiscalYearChanges COMPLETE
+====================================================
+Total Fiscal Year Changes Present: 3
+Total Duration: 15 minutes
+Average Speed: 0 changes/minute
+End Time: 2026-12-30 14:16:34
+====================================================
