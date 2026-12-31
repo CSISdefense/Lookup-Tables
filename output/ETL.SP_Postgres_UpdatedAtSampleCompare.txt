@@ -1,0 +1,869 @@
+﻿
+
+====================================================
+Starting ETL.SP_Postgres_UpdatedAtSampleCompare: Measure changes in sampled recheck rows
+Start Time: 2026-12-31 17:51:34
+Rows in ETL.updated_at_sample: 40000
+====================================================
+
+
+Step A Complete: 39998 sample rows matched to a CSIStransactionID (Duration: 0 minutes)
+
+
+
+
+Step B Complete: 39993 Contract.FPDS rows copied (Duration: 0 minutes)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Step B2 Complete: step 5 code clean-up applied to 40000 copied sample rows (Duration: 0 minutes)
+
+
+Step C Complete: 10B applied to 39993 copied rows (Duration: 0 minutes)
+
+
+Step D Complete: 583804 changed values found (Duration: 1 minutes)
+
+
+
+
+Step D2 Complete: 53211 substantive changed values (Duration: 0 minutes)
+sweep_stratum	sampled	matched_in_fpds	rows_substantive	pct_substantive	rows_only_filling_blanks	rows_format_or_no_change
+2017-18 reload	10000	10000	5022	50.2	4978	0
+other top dates	10000	10000	7131	71.3	2868	1
+spread	10000	9999	6312	63.1	3683	4
+spring 2021	10000	9999	3563	35.6	6436	0
+
+
+
+sweep_stratum	category	values_changed	rows_affected
+2017-18 reload	filled_blank	103754	9980
+2017-18 reload	substantive	23037	5022
+2017-18 reload	bookkeeping	20000	10000
+2017-18 reload	code_label	7923	4932
+2017-18 reload	rounding	4097	1628
+2017-18 reload	case_only	3042	3006
+2017-18 reload	zip_format	526	526
+2017-18 reload	time_of_day	276	263
+2017-18 reload	fips_format	65	50
+2017-18 reload	punctuation	43	43
+other top dates	filled_blank	74455	9999
+other top dates	bookkeeping	19998	9999
+other top dates	substantive	14525	7131
+other top dates	time_of_day	9970	5251
+other top dates	fips_format	9478	4752
+other top dates	rounding	5831	1475
+other top dates	case_only	4533	1351
+other top dates	code_label	2050	1238
+other top dates	punctuation	1569	1569
+other top dates	zip_format	155	155
+spread	filled_blank	62748	9993
+spread	bookkeeping	19990	9995
+spread	time_of_day	12946	7645
+spread	fips_format	12216	6191
+spread	substantive	9957	6312
+spread	case_only	7584	1991
+spread	rounding	5324	1088
+spread	punctuation	1062	1062
+spread	code_label	183	66
+spread	zip_format	2	2
+spring 2021	filled_blank	104219	9962
+spring 2021	bookkeeping	19998	9999
+spring 2021	rounding	9343	1908
+spring 2021	substantive	5692	3563
+spring 2021	case_only	3010	670
+spring 2021	code_label	2280	862
+spring 2021	time_of_day	1304	1074
+spring 2021	fips_format	493	250
+spring 2021	punctuation	126	126
+
+
+
+sweep_stratum	column_name	substantive	pct_substantive	filled_blank	format_only
+2017-18 reload	maj_fund_agency_cat	4766	47.7	162	0
+2017-18 reload	simplified_procedures_for_certain_commercial_items_code	4757	47.6	0	0
+2017-18 reload	consolidatedcontract	4689	46.9	0	0
+2017-18 reload	prime_award_transaction_place_of_performance_cd_current	4646	46.5	0	0
+2017-18 reload	prime_award_transaction_recipient_cd_current	4015	40.2	0	14
+2017-18 reload	vendorcountrycode	36	0.4	15	898
+2017-18 reload	vendorname	29	0.3	0	5
+2017-18 reload	localgovernmentflag	18	0.2	0	0
+2017-18 reload	baseandexercisedoptionsvalue	15	0.2	0	1277
+2017-18 reload	baseandalloptionsvalue	13	0.1	0	1218
+2017-18 reload	vendoralternatename	13	0.1	1	0
+2017-18 reload	zipcode	10	0.1	0	525
+2017-18 reload	vendorlegalorganizationname	10	0.1	1	0
+2017-18 reload	transaction_description	5	0.1	0	25
+2017-18 reload	placeofperformancecountrycode	3	0.0	0	0
+2017-18 reload	vendordoingasbusinessname	3	0.0	0	0
+2017-18 reload	awarding_agency_code	2	0.0	4934	0
+2017-18 reload	primary_place_of_performance_county_name	2	0.0	4401	0
+2017-18 reload	majorprogramcode	2	0.0	0	1
+2017-18 reload	isecondisadvwomenownedsmallbusiness	1	0.0	781	0
+2017-18 reload	iswomenownedsmallbusiness	1	0.0	527	0
+2017-18 reload	last_modified_date	1	0.0	0	263
+2017-18 reload	recipient_parent_name_raw	0	0.0	9930	2
+2017-18 reload	prime_award_transaction_place_of_performance_county_fips_code	0	0.0	7649	50
+2017-18 reload	community_development_corporation	0	0.0	4932	0
+2017-18 reload	performancebasedservicecontract	0	0.0	0	4932
+2017-18 reload	manufacturer_of_goods	0	0.0	4932	0
+2017-18 reload	labor_surplus_area_firm	0	0.0	4932	0
+2017-18 reload	indian_tribe_federally_recognized	0	0.0	4932	0
+2017-18 reload	inter_municipal_local_government	0	0.0	4932	0
+2017-18 reload	local_government_owned	0	0.0	4932	0
+2017-18 reload	community_developed_corporation_owned_firm	0	0.0	4932	0
+2017-18 reload	international_organization	0	0.0	4932	0
+2017-18 reload	domestic_shelter	0	0.0	4932	0
+2017-18 reload	city_local_government	0	0.0	4932	0
+2017-18 reload	corporate_entity_not_tax_exempt	0	0.0	4932	0
+2017-18 reload	other_minority_owned_business	0	0.0	4932	0
+2017-18 reload	county_local_government	0	0.0	4932	0
+2017-18 reload	fundedbyforeignentity	0	0.0	4141	0
+2017-18 reload	countryoforigin	0	0.0	486	2929
+2017-18 reload	informationtechnologycommercialitemcategory	0	0.0	0	2167
+2017-18 reload	obligatedamount	0	0.0	0	1310
+2017-18 reload	prime_award_transaction_recipient_county_fips_code	0	0.0	975	15
+2017-18 reload	recipient_county_name	0	0.0	801	0
+2017-18 reload	isjointventureecondisadvwomenownedsmallbusiness	0	0.0	781	0
+2017-18 reload	isjointventurewomenownedsmallbusiness	0	0.0	781	0
+2017-18 reload	smallbusinesscompetitivenessdemonstrationprogram	0	0.0	454	0
+2017-18 reload	annualrevenue	0	0.0	11	292
+2017-18 reload	initial_report_date	0	0.0	270	7
+2017-18 reload	dot_certified_disadvantage	0	0.0	275	0
+2017-18 reload	dod_acquisition_program_description	0	0.0	258	0
+2017-18 reload	native_hawaiian_servicing_institution	0	0.0	256	0
+2017-18 reload	alaskan_native_servicing_institution	0	0.0	256	0
+2017-18 reload	us_government_entity	0	0.0	256	0
+2017-18 reload	sba_certified_8a_joint_venture	0	0.0	256	0
+2017-18 reload	parent_award_type_code	0	0.0	250	0
+2017-18 reload	parent_award_single_or_multiple_code	0	0.0	249	0
+2017-18 reload	receivescontractsandgrants	0	0.0	198	0
+2017-18 reload	isfederallyfundedresearchanddevelopmentcorp	0	0.0	198	0
+2017-18 reload	parentdunsnumber	0	0.0	37	0
+2017-18 reload	contract_transaction_unique_key	0	0.0	0	22
+2017-18 reload	numberofemployees	0	0.0	11	0
+2017-18 reload	locationcode	0	0.0	9	0
+2017-18 reload	vendorsitecode	0	0.0	8	0
+2017-18 reload	vendoralternatesitecode	0	0.0	7	0
+2017-18 reload	lettercontract	0	0.0	7	0
+2017-18 reload	streetaddress	0	0.0	0	6
+2017-18 reload	city	0	0.0	0	5
+2017-18 reload	otherstatutoryauthority	0	0.0	4	0
+2017-18 reload	ultimatecompletiondate	0	0.0	0	3
+2017-18 reload	currentcompletiondate	0	0.0	0	3
+2017-18 reload	pop_state_code	0	0.0	2	0
+2017-18 reload	reasonnotcompeted	0	0.0	0	2
+2017-18 reload	numberofactions	0	0.0	0	1
+other top dates	prime_award_transaction_place_of_performance_cd_current	5927	59.3	0	0
+other top dates	prime_award_transaction_recipient_cd_current	3307	33.1	0	0
+other top dates	simplified_procedures_for_certain_commercial_items_code	1435	14.4	0	0
+other top dates	maj_fund_agency_cat	1179	11.8	55	0
+other top dates	consolidatedcontract	894	8.9	0	0
+other top dates	recipient_parent_uei	846	8.5	643	0
+other top dates	vendorname	741	7.4	0	1547
+other top dates	vendorsitecode	69	0.7	1495	0
+other top dates	recipient_uei	22	0.2	0	0
+other top dates	vendoralternatesitecode	18	0.2	5296	37
+other top dates	otherstatutoryauthority	13	0.1	30	0
+other top dates	vendorcountrycode	10	0.1	1	491
+other top dates	vendorlegalorganizationname	9	0.1	1126	0
+other top dates	last_modified_date	7	0.1	0	5251
+other top dates	total_dollars_obligated	5	0.1	154	948
+other top dates	current_total_value_of_award	4	0.0	90	927
+other top dates	potential_total_value_of_award	4	0.0	90	909
+other top dates	vendoralternatename	3	0.0	1110	0
+other top dates	baseandexercisedoptionsvalue	2	0.0	0	987
+other top dates	baseandalloptionsvalue	2	0.0	0	933
+other top dates	prime_awardee_executive2	2	0.0	0	807
+other top dates	prime_awardee_executive1	2	0.0	0	799
+other top dates	prime_awardee_executive3	2	0.0	0	779
+other top dates	prime_awardee_executive5	2	0.0	0	778
+other top dates	prime_awardee_executive4	2	0.0	0	776
+other top dates	prime_awardee_executive5_compensation	2	0.0	0	0
+other top dates	prime_awardee_executive1_compensation	2	0.0	0	0
+other top dates	prime_awardee_executive3_compensation	2	0.0	0	0
+other top dates	prime_awardee_executive2_compensation	2	0.0	0	0
+other top dates	prime_awardee_executive4_compensation	2	0.0	0	0
+other top dates	recipient_county_name	1	0.0	468	0
+other top dates	annualrevenue	1	0.0	338	116
+other top dates	numberofemployees	1	0.0	338	0
+other top dates	zipcode	1	0.0	0	117
+other top dates	transaction_description	1	0.0	0	22
+other top dates	streetaddress	1	0.0	0	21
+other top dates	subcontractplan	1	0.0	0	0
+other top dates	idvmodificationnumber	1	0.0	0	0
+other top dates	prime_award_transaction_place_of_performance_county_fips_code	0	0.0	4294	4740
+other top dates	prime_award_transaction_recipient_county_fips_code	0	0.0	3703	4738
+other top dates	initial_report_date	0	0.0	3652	4708
+other top dates	entity_data_source	0	0.0	8034	0
+other top dates	business_categories	0	0.0	7955	0
+other top dates	additional_reporting	0	0.0	5667	0
+other top dates	recipient_parent_name_raw	0	0.0	5229	17
+other top dates	dod_acquisition_program_description	0	0.0	1403	0
+other top dates	awarding_agency_code	0	0.0	1239	0
+other top dates	performancebasedservicecontract	0	0.0	0	1238
+other top dates	community_developed_corporation_owned_firm	0	0.0	1238	0
+other top dates	inter_municipal_local_government	0	0.0	1238	0
+other top dates	local_government_owned	0	0.0	1238	0
+other top dates	county_local_government	0	0.0	1238	0
+other top dates	indian_tribe_federally_recognized	0	0.0	1238	0
+other top dates	labor_surplus_area_firm	0	0.0	1238	0
+other top dates	domestic_shelter	0	0.0	1238	0
+other top dates	community_development_corporation	0	0.0	1238	0
+other top dates	international_organization	0	0.0	1238	0
+other top dates	corporate_entity_not_tax_exempt	0	0.0	1238	0
+other top dates	other_minority_owned_business	0	0.0	1238	0
+other top dates	city_local_government	0	0.0	1238	0
+other top dates	manufacturer_of_goods	0	0.0	1238	0
+other top dates	primary_place_of_performance_county_name	0	0.0	1173	0
+other top dates	obligatedamount	0	0.0	0	1011
+other top dates	fundedbyforeignentity	0	0.0	771	0
+other top dates	countryoforigin	0	0.0	69	480
+other top dates	isecondisadvwomenownedsmallbusiness	0	0.0	426	0
+other top dates	isjointventureecondisadvwomenownedsmallbusiness	0	0.0	426	0
+other top dates	isjointventurewomenownedsmallbusiness	0	0.0	426	0
+other top dates	sba_certified_8a_joint_venture	0	0.0	349	0
+other top dates	us_government_entity	0	0.0	349	0
+other top dates	alaskan_native_servicing_institution	0	0.0	349	0
+other top dates	dot_certified_disadvantage	0	0.0	349	0
+other top dates	native_hawaiian_servicing_institution	0	0.0	349	0
+other top dates	informationtechnologycommercialitemcategory	0	0.0	0	344
+other top dates	parent_award_single_or_multiple_code	0	0.0	228	0
+other top dates	parent_award_type_code	0	0.0	228	0
+other top dates	iswomenownedsmallbusiness	0	0.0	105	0
+other top dates	smallbusinesscompetitivenessdemonstrationprogram	0	0.0	93	0
+other top dates	servicecontractact	0	0.0	65	0
+other top dates	davisbaconact	0	0.0	65	0
+other top dates	walshhealyact	0	0.0	65	0
+other top dates	contract_transaction_unique_key	0	0.0	0	31
+other top dates	city	0	0.0	0	21
+other top dates	vendor_state_code	0	0.0	21	0
+other top dates	receivescontractsandgrants	0	0.0	14	0
+other top dates	isfederallyfundedresearchanddevelopmentcorp	0	0.0	14	0
+other top dates	currentcompletiondate	0	0.0	0	10
+other top dates	parentdunsnumber	0	0.0	8	0
+other top dates	locationcode	0	0.0	7	0
+other top dates	lettercontract	0	0.0	2	0
+other top dates	ultimatecompletiondate	0	0.0	0	1
+other top dates	numberofactions	0	0.0	0	1
+other top dates	placeofperformancezipcode	0	0.0	0	1
+spread	prime_award_transaction_place_of_performance_cd_current	6102	61.0	0	0
+spread	prime_award_transaction_recipient_cd_current	2391	23.9	0	0
+spread	vendorname	1128	11.3	0	1051
+spread	simplified_procedures_for_certain_commercial_items_code	111	1.1	0	0
+spread	maj_fund_agency_cat	66	0.7	0	0
+spread	last_modified_date	61	0.6	0	7645
+spread	idvmodificationnumber	35	0.4	0	0
+spread	total_dollars_obligated	9	0.1	94	994
+spread	current_total_value_of_award	8	0.1	68	999
+spread	potential_total_value_of_award	8	0.1	68	996
+spread	vendoralternatename	4	0.0	2621	0
+spread	vendorlegalorganizationname	3	0.0	2682	0
+spread	vendorsitecode	3	0.0	1914	0
+spread	prime_awardee_executive1_compensation	3	0.0	0	3
+spread	consolidatedcontract	3	0.0	0	0
+spread	vendoralternatesitecode	2	0.0	8712	2
+spread	prime_awardee_executive1	2	0.0	0	1451
+spread	prime_awardee_executive5	2	0.0	0	1364
+spread	prime_awardee_executive2_compensation	2	0.0	0	0
+spread	prime_awardee_executive4_compensation	2	0.0	0	0
+spread	prime_awardee_executive3_compensation	2	0.0	0	0
+spread	prime_awardee_executive5_compensation	2	0.0	0	0
+spread	prime_awardee_executive2	1	0.0	0	1443
+spread	prime_awardee_executive4	1	0.0	0	1389
+spread	prime_awardee_executive3	1	0.0	0	1381
+spread	baseandexercisedoptionsvalue	1	0.0	0	781
+spread	baseandalloptionsvalue	1	0.0	0	756
+spread	streetaddress	1	0.0	0	5
+spread	city	1	0.0	0	1
+spread	zipcode	1	0.0	0	0
+spread	business_categories	0	0.0	9884	0
+spread	prime_award_transaction_recipient_county_fips_code	0	0.0	3557	6178
+spread	initial_report_date	0	0.0	4273	5271
+spread	prime_award_transaction_place_of_performance_county_fips_code	0	0.0	3302	6038
+spread	additional_reporting	0	0.0	8863	0
+spread	entity_data_source	0	0.0	7179	0
+spread	dod_acquisition_program_description	0	0.0	3758	0
+spread	recipient_parent_name_raw	0	0.0	3649	79
+spread	obligatedamount	0	0.0	0	788
+spread	contract_transaction_unique_key	0	0.0	0	457
+spread	annualrevenue	0	0.0	116	7
+spread	numberofemployees	0	0.0	116	0
+spread	vendor_state_code	0	0.0	70	0
+spread	local_government_owned	0	0.0	66	0
+spread	county_local_government	0	0.0	66	0
+spread	other_minority_owned_business	0	0.0	66	0
+spread	indian_tribe_federally_recognized	0	0.0	66	0
+spread	corporate_entity_not_tax_exempt	0	0.0	66	0
+spread	recipient_county_name	0	0.0	66	0
+spread	inter_municipal_local_government	0	0.0	66	0
+spread	city_local_government	0	0.0	66	0
+spread	performancebasedservicecontract	0	0.0	0	66
+spread	community_developed_corporation_owned_firm	0	0.0	66	0
+spread	manufacturer_of_goods	0	0.0	66	0
+spread	international_organization	0	0.0	66	0
+spread	domestic_shelter	0	0.0	66	0
+spread	community_development_corporation	0	0.0	66	0
+spread	awarding_agency_code	0	0.0	66	0
+spread	labor_surplus_area_firm	0	0.0	66	0
+spread	parent_award_type_code	0	0.0	64	0
+spread	primary_place_of_performance_county_name	0	0.0	64	0
+spread	sba_certified_8a_joint_venture	0	0.0	64	0
+spread	vendorcountrycode	0	0.0	0	64
+spread	native_hawaiian_servicing_institution	0	0.0	64	0
+spread	us_government_entity	0	0.0	64	0
+spread	alaskan_native_servicing_institution	0	0.0	64	0
+spread	dot_certified_disadvantage	0	0.0	64	0
+spread	parent_award_single_or_multiple_code	0	0.0	64	0
+spread	informationtechnologycommercialitemcategory	0	0.0	0	53
+spread	servicecontractact	0	0.0	53	0
+spread	walshhealyact	0	0.0	53	0
+spread	davisbaconact	0	0.0	53	0
+spread	isecondisadvwomenownedsmallbusiness	0	0.0	48	0
+spread	isjointventurewomenownedsmallbusiness	0	0.0	48	0
+spread	isjointventureecondisadvwomenownedsmallbusiness	0	0.0	48	0
+spread	currentcompletiondate	0	0.0	0	28
+spread	countryoforigin	0	0.0	0	14
+spread	transaction_description	0	0.0	0	7
+spread	parentdunsnumber	0	0.0	6	0
+spread	lettercontract	0	0.0	4	0
+spread	placeofperformancezipcode	0	0.0	0	3
+spread	ultimatecompletiondate	0	0.0	0	2
+spread	fundedbyforeignentity	0	0.0	2	0
+spread	inherently_governmental_functions	0	0.0	2	0
+spread	iswomenownedsmallbusiness	0	0.0	1	0
+spread	CAGE	0	0.0	1	0
+spread	otherstatutoryauthority	0	0.0	1	0
+spread	majorprogramcode	0	0.0	0	1
+spring 2021	simplified_procedures_for_certain_commercial_items_code	3269	32.7	0	0
+spring 2021	prime_award_transaction_place_of_performance_cd_current	1067	10.7	0	0
+spring 2021	maj_fund_agency_cat	852	8.5	9	0
+spring 2021	prime_award_transaction_recipient_cd_current	249	2.5	0	0
+spring 2021	consolidatedcontract	98	1.0	0	0
+spring 2021	vendorname	77	0.8	0	61
+spring 2021	vendoralternatename	22	0.2	2242	0
+spring 2021	vendorlegalorganizationname	14	0.1	2340	0
+spring 2021	transaction_description	14	0.1	0	65
+spring 2021	otherstatutoryauthority	6	0.1	16	0
+spring 2021	majorprogramcode	6	0.1	0	1
+spring 2021	last_modified_date	5	0.1	0	1073
+spring 2021	total_dollars_obligated	3	0.0	1088	1499
+spring 2021	recipient_county_name	3	0.0	859	0
+spring 2021	vendorsitecode	1	0.0	7803	0
+spring 2021	vendoralternatesitecode	1	0.0	7801	0
+spring 2021	annualrevenue	1	0.0	1541	59
+spring 2021	numberofemployees	1	0.0	1541	0
+spring 2021	awarding_agency_code	1	0.0	862	0
+spring 2021	parentdunsnumber	1	0.0	11	0
+spring 2021	vendordoingasbusinessname	1	0.0	0	0
+spring 2021	initial_report_date	0	0.0	9740	213
+spring 2021	prime_award_transaction_recipient_county_fips_code	0	0.0	9516	249
+spring 2021	recipient_parent_name_raw	0	0.0	9727	5
+spring 2021	prime_award_transaction_place_of_performance_county_fips_code	0	0.0	9136	244
+spring 2021	business_categories	0	0.0	8640	0
+spring 2021	dod_acquisition_program_description	0	0.0	5831	0
+spring 2021	additional_reporting	0	0.0	4923	0
+spring 2021	current_total_value_of_award	0	0.0	329	1593
+spring 2021	potential_total_value_of_award	0	0.0	329	1581
+spring 2021	obligatedamount	0	0.0	0	1557
+spring 2021	baseandexercisedoptionsvalue	0	0.0	0	1534
+spring 2021	baseandalloptionsvalue	0	0.0	0	1513
+spring 2021	county_local_government	0	0.0	862	0
+spring 2021	community_developed_corporation_owned_firm	0	0.0	862	0
+spring 2021	domestic_shelter	0	0.0	862	0
+spring 2021	community_development_corporation	0	0.0	862	0
+spring 2021	corporate_entity_not_tax_exempt	0	0.0	862	0
+spring 2021	inter_municipal_local_government	0	0.0	862	0
+spring 2021	city_local_government	0	0.0	862	0
+spring 2021	performancebasedservicecontract	0	0.0	0	862
+spring 2021	indian_tribe_federally_recognized	0	0.0	862	0
+spring 2021	manufacturer_of_goods	0	0.0	862	0
+spring 2021	local_government_owned	0	0.0	862	0
+spring 2021	labor_surplus_area_firm	0	0.0	862	0
+spring 2021	other_minority_owned_business	0	0.0	862	0
+spring 2021	international_organization	0	0.0	862	0
+spring 2021	dot_certified_disadvantage	0	0.0	858	0
+spring 2021	alaskan_native_servicing_institution	0	0.0	858	0
+spring 2021	native_hawaiian_servicing_institution	0	0.0	858	0
+spring 2021	us_government_entity	0	0.0	858	0
+spring 2021	vendorcountrycode	0	0.0	0	858
+spring 2021	sba_certified_8a_joint_venture	0	0.0	858	0
+spring 2021	primary_place_of_performance_county_name	0	0.0	823	0
+spring 2021	isjointventureecondisadvwomenownedsmallbusiness	0	0.0	730	0
+spring 2021	isjointventurewomenownedsmallbusiness	0	0.0	730	0
+spring 2021	isecondisadvwomenownedsmallbusiness	0	0.0	728	0
+spring 2021	prime_awardee_executive1	0	0.0	0	598
+spring 2021	prime_awardee_executive2	0	0.0	0	590
+spring 2021	prime_awardee_executive3	0	0.0	0	588
+spring 2021	prime_awardee_executive4	0	0.0	0	586
+spring 2021	prime_awardee_executive5	0	0.0	0	570
+spring 2021	informationtechnologycommercialitemcategory	0	0.0	0	560
+spring 2021	parent_award_single_or_multiple_code	0	0.0	344	0
+spring 2021	parent_award_type_code	0	0.0	344	0
+spring 2021	davisbaconact	0	0.0	230	0
+spring 2021	walshhealyact	0	0.0	230	0
+spring 2021	servicecontractact	0	0.0	230	0
+spring 2021	contract_transaction_unique_key	0	0.0	0	70
+spring 2021	vendor_state_code	0	0.0	42	0
+spring 2021	currentcompletiondate	0	0.0	0	10
+spring 2021	ultimatecompletiondate	0	0.0	0	8
+spring 2021	prime_awardee_executive1_compensation	0	0.0	0	7
+spring 2021	fundedbyforeignentity	0	0.0	4	0
+spring 2021	lettercontract	0	0.0	3	0
+spring 2021	city	0	0.0	0	1
+spring 2021	locationcode	0	0.0	1	0
+spring 2021	streetaddress	0	0.0	0	1
+
+
+
+sweep_stratum	column_name	CSIStransactionID	before_value	after_value
+2017-18 reload	awarding_agency_code	98162742	999	97
+2017-18 reload	awarding_agency_code	98258784	999	97
+2017-18 reload	baseandalloptionsvalue	43688205	0.0000	49320.0000
+2017-18 reload	baseandalloptionsvalue	43690054	0.0000	8860.0000
+2017-18 reload	baseandalloptionsvalue	98166960	0.0000	15000.0000
+2017-18 reload	baseandexercisedoptionsvalue	43688205	0.0000	49320.0000
+2017-18 reload	baseandexercisedoptionsvalue	43690054	0.0000	8860.0000
+2017-18 reload	baseandexercisedoptionsvalue	98166960	0.0000	15000.0000
+2017-18 reload	consolidatedcontract	221	0	N
+2017-18 reload	consolidatedcontract	19529	0	N
+2017-18 reload	consolidatedcontract	19571	0	N
+2017-18 reload	isecondisadvwomenownedsmallbusiness	41635264	1	0
+2017-18 reload	iswomenownedsmallbusiness	41635264	1	0
+2017-18 reload	last_modified_date	44256641	2026-11-17 14:35:26.0000000	2016-02-16 00:00:00.0000000
+2017-18 reload	localgovernmentflag	4706081	1	0
+2017-18 reload	localgovernmentflag	5404761	1	0
+2017-18 reload	localgovernmentflag	11424287	1	0
+2017-18 reload	maj_fund_agency_cat	221	7000	070
+2017-18 reload	maj_fund_agency_cat	19571	9700	097
+2017-18 reload	maj_fund_agency_cat	22713	7000	070
+2017-18 reload	majorprogramcode	42740747	WEB DEVELOPMENT&amp;MULTIMEDIA SUPPORT SERVICES	WEB DEVELOPMENT&MULTIMEDIA SUPPORT SERVICES
+2017-18 reload	majorprogramcode	68688168	A/E DESIGN SERVICES FOR FIRE SPRINKLER SYSTEM; BLD	A/E DESIGN SERVICES FOR FIRE SPRINKLER SYSTEM; BLDG 12
+2017-18 reload	placeofperformancecountrycode	3412700	PRI	USA
+2017-18 reload	placeofperformancecountrycode	11510142	ASM	USA
+2017-18 reload	placeofperformancecountrycode	20059768	USA	FSM
+2017-18 reload	primary_place_of_performance_county_name	15778790	MAYAGÃœEZ	MAYAGÜEZ
+2017-18 reload	primary_place_of_performance_county_name	28675810	DOÃ‘A ANA	DOÑA ANA
+2017-18 reload	prime_award_transaction_place_of_performance_cd_current	221	CA08	08
+2017-18 reload	prime_award_transaction_place_of_performance_cd_current	19529	IA03	03
+2017-18 reload	prime_award_transaction_place_of_performance_cd_current	19571	MA03	03
+2017-18 reload	prime_award_transaction_recipient_cd_current	221	00	CA00
+2017-18 reload	prime_award_transaction_recipient_cd_current	19529	03	IA03
+2017-18 reload	prime_award_transaction_recipient_cd_current	19571	03	CT03
+2017-18 reload	simplified_procedures_for_certain_commercial_items_code	221	0	N
+2017-18 reload	simplified_procedures_for_certain_commercial_items_code	19529	0	N
+2017-18 reload	simplified_procedures_for_certain_commercial_items_code	38603	0	N
+2017-18 reload	transaction_description	10755449	CHANGES TO SECTION B&amp; F CLAUSES	CHANGES TO SECTION B& F CLAUSES
+2017-18 reload	transaction_description	15027275	4515375932!T &AMP; F EGG SHAPE	4515375932!T & F EGG SHAPE
+2017-18 reload	transaction_description	68688168	IGF::OT::IGF - 75 4/8 0838- C101231 - ALLAN BULLER JARRETT - TASK ORDER - A/E DESIGN SERVICES FOR FIRE SPRINKLER SYSTEM; BLDG 12. PLEASE SEE ATTACHED SOW. DELIVER TO: NIH CAMPUS, BLDG 12 PRODUCT SERVICE CODE: C223 PRODUCT/SERVICE DESCRIPTION: ARCHITECT AND ENGINEERING- GENERAL: MECHANICAL SYS CAN # 8020090, OD OM ORFDO OFC RESEARCH FACILITIES DVPMT, FY-2015 FUND# TAS::75 4/8 0838::TAS 08023820145D	IGF::OT::IGF - 75 4/8 0838- C101231 - ALLAN BULLER JARRETT - TASK ORDER - A/E DESIGN SERVICES FOR FIRE SPRINKLER SYSTEM; BLDG 12.  PLEASE SEE ATTACHED SOW.  DELIVER TO: NIH CAMPUS, BLDG 12 PRODUCT SERVICE CODE:  C223 PRODUCT/SERVICE DESCRIPTION: ARCHITECT AND ENGINEERING- GENERAL: MECHANICAL SYS  CAN # 8020090, OD OM ORFDO OFC RESEARCH FACILITIES DVPMT, FY-2015   FUND# TAS::75 4/8 0838::TAS 080238
+2017-18 reload	vendoralternatename	6698074	AT&amp;T MOBILITY	AT&T MOBILITY
+2017-18 reload	vendoralternatename	8942930	AT&amp;T	AT&T
+2017-18 reload	vendoralternatename	19386855	AT&amp;T MOBILITY	AT&T MOBILITY
+2017-18 reload	vendorcountrycode	942272	USA	UNITED STATES
+2017-18 reload	vendorcountrycode	1494919	USA	UNITED STATES
+2017-18 reload	vendorcountrycode	1682959	USA	UNITED STATES
+2017-18 reload	vendordoingasbusinessname	19386855	AT&amp;T MOBILITY	AT&T MOBILITY
+2017-18 reload	vendordoingasbusinessname	65824805	AT&amp;T	AT&T
+2017-18 reload	vendordoingasbusinessname	68518121	AT&amp;T GLOBAL SERVICES	AT&T GLOBAL SERVICES
+2017-18 reload	vendorlegalorganizationname	6698074	AT&amp;T MOBILITY LLC	AT&T MOBILITY LLC
+2017-18 reload	vendorlegalorganizationname	19386855	AT&amp;T MOBILITY NATIONAL ACCOUNTS LIMITED LIABILITY COMPANY	AT&T MOBILITY NATIONAL ACCOUNTS LIMITED LIABILITY COMPANY
+2017-18 reload	vendorlegalorganizationname	35205180	BAE SYSTEMS LAND &amp; ARMAMENTS INC.	BAE SYSTEMS LAND & ARMAMENTS INC.
+2017-18 reload	vendorname	942272	CENTERRA GROUP, LLC	WACKENHUT SERVICES, INCORPORATED
+2017-18 reload	vendorname	1494919	HUNTINGTON INGALLS INC	NORTHROP GRUMMAN SHIPBUILDING, INC.
+2017-18 reload	vendorname	1682959	NORTHROP GRUMMAN SYSTEMS CORPORATION	NORTHROP GRUMMAN SPACE AND MISSION SYSTEMS CORPORATION
+2017-18 reload	zipcode	545146	L4Y 1Z9	L4Y 1
+2017-18 reload	zipcode	3383460	101-0021	101-0
+2017-18 reload	zipcode	7025613	230-0044	230-0
+other top dates	annualrevenue	64570460	0.0000	8999999488.0000
+other top dates	baseandalloptionsvalue	98351827	0.0000	7830.0000
+other top dates	baseandalloptionsvalue	98396008	0.0000	150000.0000
+other top dates	baseandexercisedoptionsvalue	98351827	0.0000	7830.0000
+other top dates	baseandexercisedoptionsvalue	98396008	0.0000	150000.0000
+other top dates	consolidatedcontract	83408	0	N
+other top dates	consolidatedcontract	107597	0	N
+other top dates	consolidatedcontract	115004	0	N
+other top dates	current_total_value_of_award	86989877	7602205.5000	6779292.0000
+other top dates	current_total_value_of_award	104869426	124773353.9400	46006327.4800
+other top dates	current_total_value_of_award	105437687	2090861.9700	681820.8600
+other top dates	idvmodificationnumber	142946710	PS0012	PS0010
+other top dates	last_modified_date	86989877	2026-10-26 06:38:46.0000000	2021-12-01 14:53:05.0000000
+other top dates	last_modified_date	91603592	2026-10-15 12:58:12.0000000	2020-08-13 12:19:03.0000000
+other top dates	last_modified_date	94230935	2026-10-22 11:40:10.0000000	2021-12-02 10:04:43.0000000
+other top dates	maj_fund_agency_cat	107597	4700	047
+other top dates	maj_fund_agency_cat	115004	4700	047
+other top dates	maj_fund_agency_cat	143419	9700	097
+other top dates	numberofemployees	64570460	0	30000
+other top dates	otherstatutoryauthority	65942079	IN ACCORDA	IN ACCORDANCE WITH FPMR 101-26.501-1, GSA IS THE MANDATORY SOURCE FOR ALL NEW C
+other top dates	otherstatutoryauthority	66763417	IN ACCORDA	IN ACCORDANCE WITH FPMR 101-26.501-1, GSA IS THE MANDATORY SOURCE FOR ALL NEW C
+other top dates	otherstatutoryauthority	67060674	IN ACCORDA	IN ACCORDANCE WITH FPMR 101-26.501-1, GSA IS THE MANDATORY SOURCE FOR ALL NEW C
+other top dates	potential_total_value_of_award	86989877	7602205.5000	6779292.0000
+other top dates	potential_total_value_of_award	104869426	130089631.3100	51152914.0700
+other top dates	potential_total_value_of_award	105437687	2090861.9700	3600550.6800
+other top dates	prime_award_transaction_place_of_performance_cd_current	83408	PA08	08
+other top dates	prime_award_transaction_place_of_performance_cd_current	107597	SC06	06
+other top dates	prime_award_transaction_place_of_performance_cd_current	115004	DC00	00
+other top dates	prime_award_transaction_recipient_cd_current	83408	08	PA08
+other top dates	prime_award_transaction_recipient_cd_current	107597	03	WI03
+other top dates	prime_award_transaction_recipient_cd_current	115004	00	DC00
+other top dates	prime_awardee_executive1	86989877	CHAND  DEEPAK	Peter  Smith
+other top dates	prime_awardee_executive1	104869426	PAMELA J ROTHKA	Paul A Dillahay
+other top dates	prime_awardee_executive1_compensation	86989877	329076.0000	1623568.0000
+other top dates	prime_awardee_executive1_compensation	104869426	664976.0000	1007125.0000
+other top dates	prime_awardee_executive2	86989877	HAL  BLOOM	Peter  Whitfield
+other top dates	prime_awardee_executive2	104869426	JEFFREY W BOHLING	Sandra B Gillespie
+other top dates	prime_awardee_executive2_compensation	86989877	540763.0000	643635.0000
+other top dates	prime_awardee_executive2_compensation	104869426	603168.0000	543690.0000
+other top dates	prime_awardee_executive3	86989877	HARRY  QUINN	John  Steckel
+other top dates	prime_awardee_executive3	104869426	JAMES M RITTINGER	Bridget A Medeiros
+other top dates	prime_awardee_executive3_compensation	86989877	276869.0000	547218.0000
+other top dates	prime_awardee_executive3_compensation	104869426	556763.0000	525181.0000
+other top dates	prime_awardee_executive4	86989877	JOHN  STECKEL	Richard  Tkac
+other top dates	prime_awardee_executive4	104869426	PAUL B HARRINGTON	Chuck  Hicks
+other top dates	prime_awardee_executive4_compensation	86989877	1416211.0000	533354.0000
+other top dates	prime_awardee_executive4_compensation	104869426	522330.0000	472657.0000
+other top dates	prime_awardee_executive5	86989877	PETER  WHITFIELD	Jason  Frye
+other top dates	prime_awardee_executive5	104869426	CARLA D HARTER	Clay H Worley
+other top dates	prime_awardee_executive5_compensation	86989877	815271.0000	525176.0000
+other top dates	prime_awardee_executive5_compensation	104869426	351730.0000	332200.0000
+other top dates	recipient_county_name	28504818	BAYAMÃ“N	BAYAMÓN
+other top dates	recipient_parent_uei	55106	HAV8K5BJLTS9	RSKLEFCZ6127
+other top dates	recipient_parent_uei	125714	ZBRKX7SM8AE8	RRCCH7NS93N5
+other top dates	recipient_parent_uei	230937	HAV8K5BJLTS9	RSKLEFCZ6127
+other top dates	recipient_uei	1488508	G6BCAVJ1SD45	TREASU364045
+other top dates	recipient_uei	1710267	G6BCAVJ1SD45	TREASU364045
+other top dates	recipient_uei	4466976	G6BCAVJ1SD45	TREASU364045
+other top dates	simplified_procedures_for_certain_commercial_items_code	83408	0	N
+other top dates	simplified_procedures_for_certain_commercial_items_code	107597	0	N
+other top dates	simplified_procedures_for_certain_commercial_items_code	115004	0	N
+other top dates	streetaddress	68546710	170 GRAPHICS DR BLDG 15 STE A&amp;B	170 GRAPHICS DR BLDG 15 STE A&B
+other top dates	subcontractplan	94230935	F	B
+other top dates	total_dollars_obligated	86989877	7412786.8800	5039094.5600
+other top dates	total_dollars_obligated	94195521	5030134.0000	7158282.0700
+other top dates	total_dollars_obligated	104869426	124773353.9400	46006327.4800
+other top dates	transaction_description	69779485	IGF::OT::IGF MODIFICATION P00002 OFF ORDER VA11816F0792 TO DEOBLIGATE EXCESS FUNDS. THE FEDERAL RELAY SERVICE PROVIDES AN INTERMEDIARY TELECOMMUNICATIONS SERVICE FOR INDIVIDUALS WHO ARE DEAF, HARD OF HEARING, DEAF, OR SPEECH DISABLED, INCLUDING FEDERAL EMPLOYEES, FOR COMMUNICATIONS WITH AND WITHIN THE FEDERAL GOVERNMENT. PUBLIC LAW 100-542 REQUIRES THE GENERAL SERVICES ADMINISTRATION AMONG OTHER T	IGF::OT::IGF  MODIFICATION P00002 OFF ORDER VA11816F0792 TO DEOBLIGATE EXCESS FUNDS. THE FEDERAL RELAY SERVICE PROVIDES AN INTERMEDIARY TELECOMMUNICATIONS SERVICE FOR INDIVIDUALS WHO ARE DEAF, HARD OF HEARING, DEAF, OR SPEECH DISABLED, INCLUDING FEDERAL EMPLOYEES, FOR COMMUNICATIONS WITH AND WITHIN THE FEDERAL GOVERNMENT. PUBLIC LAW 100-542 REQUIRES THE GENERAL SERVICES ADMINISTRATION AMONG OTHER 
+other top dates	vendoralternatename	4878522	SUPERIORCHAIR	IZZY
+other top dates	vendoralternatename	6087370	MODERN INDUSTRIAL DESIGN	NEOCASE
+other top dates	vendoralternatename	17411585	PANASONIC BROADCAST &amp; TELEVSION	PANASONIC BROADCAST & TELEVSION
+other top dates	vendoralternatesitecode	2903126	223141692	20151
+other top dates	vendoralternatesitecode	3652464	337162334	22182
+other top dates	vendoralternatesitecode	4737980	337162334	22182
+other top dates	vendorcountrycode	5029783	USA	UNITED STATES
+other top dates	vendorcountrycode	13344616	USA	UNITED STATES
+other top dates	vendorcountrycode	13993414	USA	UNITED STATES
+other top dates	vendorlegalorganizationname	4878522	JSJ SEATING COMPANY TEXAS LIMITED PARTNERSHIP	JSJ FURNITURE CORPORATION
+other top dates	vendorlegalorganizationname	6087370	MODERN INDUSTRIAL DESIGN LTD.	GROUPE LACASSE LLC
+other top dates	vendorlegalorganizationname	7696722	EQUIPTO INCORPORATED	CONSOLIDATED STORAGE COMPANIES, INC.
+other top dates	vendorname	1010442	CEIA USA LTD	CEIA USA LLC
+other top dates	vendorname	5029783	AIRBUS HELICOPTERS, INC.	AMERICAN EUROCOPTER LIMITED LIABILITY COMPANY
+other top dates	vendorname	13344616	AIRBUS HELICOPTERS, INC.	AMERICAN EUROCOPTER LIMITED LIABILITY COMPANY
+other top dates	vendorsitecode	1016056	1134027130000PR	827470613
+other top dates	vendorsitecode	2902840	1134027130000PR	827470613
+other top dates	vendorsitecode	3145878	1044657400000PR	104465740
+other top dates	zipcode	35179242	GL2 9QN	GL2 9
+spread	baseandalloptionsvalue	98392164	0.0000	4600.0000
+spread	baseandexercisedoptionsvalue	98392164	0.0000	4600.0000
+spread	city	134645667	MUENCHEN	MANNHEIM
+spread	consolidatedcontract	7230847	0	N
+spread	consolidatedcontract	39594311	0	N
+spread	consolidatedcontract	44150568	0	N
+spread	current_total_value_of_award	92781848	12954374.2300	10070832.1200
+spread	current_total_value_of_award	119313969	28001053.0000	16395161.0000
+spread	current_total_value_of_award	120219606	1726096.4900	1745104.0200
+spread	idvmodificationnumber	119313969	PA0010	PA0014
+spread	idvmodificationnumber	134645667	P00002	P00001
+spread	idvmodificationnumber	142398412	PS0011	PS0010
+spread	last_modified_date	90485190	2026-11-20 08:05:53.0000000	2024-04-24 07:02:40.0000000
+spread	last_modified_date	92781848	2026-10-19 11:50:03.0000000	2018-10-17 16:24:40.0000000
+spread	last_modified_date	115195383	2026-11-16 10:51:04.0000000	2025-01-10 16:01:42.0000000
+spread	maj_fund_agency_cat	7230847	6900	069
+spread	maj_fund_agency_cat	20596258	9700	097
+spread	maj_fund_agency_cat	24930364	9700	097
+spread	potential_total_value_of_award	92781848	12954374.2300	13245874.7400
+spread	potential_total_value_of_award	119313969	28001053.0000	19299697.0000
+spread	potential_total_value_of_award	120219606	1726096.4900	1745104.0200
+spread	prime_award_transaction_place_of_performance_cd_current	420216	IL-17	18
+spread	prime_award_transaction_place_of_performance_cd_current	633153	IA-02	04
+spread	prime_award_transaction_place_of_performance_cd_current	714979	FL-03	06
+spread	prime_award_transaction_recipient_cd_current	420216	KS-03	03
+spread	prime_award_transaction_recipient_cd_current	633153	IA-02	04
+spread	prime_award_transaction_recipient_cd_current	714979	FL-13	09
+spread	prime_awardee_executive1	119313969	JOSEPH Q WINGERD	James P Rhone
+spread	prime_awardee_executive1	120219606	KEVIN A KOZLOWSKI	ALBERTO J FERNANDEZ
+spread	prime_awardee_executive1_compensation	119313969	399238.0000	330170.0000
+spread	prime_awardee_executive1_compensation	120219606	620000.0000	706091.0000
+spread	prime_awardee_executive1_compensation	131222257	4642169.0000	4190743.0000
+spread	prime_awardee_executive2	120219606	SUZETTE V DIAZ	KEVIN A KOZLOWSKI
+spread	prime_awardee_executive2_compensation	120219606	380000.0000	569550.0000
+spread	prime_awardee_executive2_compensation	131222257	1363403.0000	1585776.0000
+spread	prime_awardee_executive3	120219606	CARLOS  BORMEY	TOM  MURPHY
+spread	prime_awardee_executive3_compensation	120219606	360000.0000	209000.0000
+spread	prime_awardee_executive3_compensation	131222257	1317400.0000	1123318.0000
+spread	prime_awardee_executive4	120219606	ALBERTO  MARTIN	CARLOS  BORMEY
+spread	prime_awardee_executive4_compensation	120219606	359000.0000	354791.0000
+spread	prime_awardee_executive4_compensation	131222257	1290892.0000	1118360.0000
+spread	prime_awardee_executive5	120219606	RANDY  DEBASA	ANTONIO  ARNER
+spread	prime_awardee_executive5	131222257	PEDER  JUNGCK	Guy  Montminy
+spread	prime_awardee_executive5_compensation	120219606	324000.0000	335831.0000
+spread	prime_awardee_executive5_compensation	131222257	945530.0000	1334868.0000
+spread	simplified_procedures_for_certain_commercial_items_code	7230847	0	N
+spread	simplified_procedures_for_certain_commercial_items_code	20596258	0	N
+spread	simplified_procedures_for_certain_commercial_items_code	24930364	0	N
+spread	streetaddress	134645667	BRIENNER STR. 42	AM EXERZIERPLATZ 9
+spread	total_dollars_obligated	92781848	12941948.6000	10006312.7500
+spread	total_dollars_obligated	119313969	25259224.4000	15105008.3700
+spread	total_dollars_obligated	120219606	1726096.4900	1745104.0200
+spread	vendoralternatename	66186449	AT&amp;T MOBILITY	AT&T MOBILITY
+spread	vendoralternatename	66782306	PRICE MODERN OF WASHINGTON	PRICE MODER OF WASHINGTON
+spread	vendoralternatename	68269097	C &amp; C INTERNATIONAL	C & C INTERNATIONAL
+spread	vendoralternatesitecode	27255798	601732099	94588
+spread	vendoralternatesitecode	59253492	22202	20405
+spread	vendorlegalorganizationname	66782306	PRICE MODERN LLC	PRICE MODERN LIMITED LIABILITY COMPANY
+spread	vendorlegalorganizationname	68269097	C &amp; C INTERNATIONAL COMPUTERS &amp; CONSULTANTS, INC.	C & C INTERNATIONAL COMPUTERS & CONSULTANTS, INC.
+spread	vendorlegalorganizationname	70799342	AT&amp;T MOBILITY LLC	AT&T MOBILITY LLC
+spread	vendorname	420216	WILSON COMPANY, INC., ENGINEERS & ARCHITECTS	WESTERN AIR MAPS INC
+spread	vendorname	633153	BEAR CREEK ARCHEOLOGY INC	BEAR CREEK ARCHEOLOGY INCORPORATED
+spread	vendorname	747199	GENERAL MOTORS LLC	GENERAL MOTORS CORPORATION
+spread	vendorsitecode	18341306	002237050	961944126
+spread	vendorsitecode	27255798	1056508600000PR	111653155
+spread	vendorsitecode	59253492	048407589	790238638
+spread	zipcode	134645667	80333	68167
+spring 2021	annualrevenue	66769311	28.0000	24055332864.0000
+spring 2021	awarding_agency_code	92799784	511	9553
+spring 2021	consolidatedcontract	34995129	0	N
+spring 2021	consolidatedcontract	39480196	0	N
+spring 2021	consolidatedcontract	39967112	0	N
+spring 2021	last_modified_date	60094155	2026-11-05 12:57:22.0000000	2016-07-14 12:15:50.0000000
+spring 2021	last_modified_date	69521720	2026-11-06 12:04:15.0000000	2017-03-07 10:52:43.0000000
+spring 2021	last_modified_date	88988544	2026-11-30 11:30:21.0000000	2020-10-07 21:57:28.0000000
+spring 2021	maj_fund_agency_cat	2213762	9700	097
+spring 2021	maj_fund_agency_cat	2528464	4700	047
+spring 2021	maj_fund_agency_cat	3596422	9700	097
+spring 2021	majorprogramcode	60941593	NOVEL FIBER LASER ARCHITECTURE FOR MULTI-SPECTRAL 	NOVEL FIBER LASER ARCHITECTURE FOR MULTI-SPECTRAL GENERATION
+spring 2021	majorprogramcode	66337107	MORGANTOWN STOREROOOM SUPPLIES, OFFICE&amp;JANITOR	MORGANTOWN STOREROOOM SUPPLIES, OFFICE&JANITORIAL SUPPLIES
+spring 2021	majorprogramcode	67135688	RECLAIMABLE THERMALLY REVERSIBLE POLYMERS FOR AM F	RECLAIMABLE THERMALLY REVERSIBLE POLYMERS FOR AM FEEDSTOCK
+spring 2021	numberofemployees	66769311	122000	65000
+spring 2021	otherstatutoryauthority	66504168	IGF::OT::I	IGF::OT::IGF
+spring 2021	otherstatutoryauthority	67233661	IN ACCORDA	IN ACCORDANCE WITH FPMR 101-26.501-1, GSA IS THE MANDATORY SOURCE FOR ALL NEW C
+spring 2021	otherstatutoryauthority	67827091	FEDERAL PR	FEDERAL PROPERTY ACT
+spring 2021	parentdunsnumber	28087848	107939357	078570513
+spring 2021	prime_award_transaction_place_of_performance_cd_current	1542359	MI-02	02
+spring 2021	prime_award_transaction_place_of_performance_cd_current	2213762	NC03	03
+spring 2021	prime_award_transaction_place_of_performance_cd_current	2528464	LA01	01
+spring 2021	prime_award_transaction_recipient_cd_current	1542359	MI-02	02
+spring 2021	prime_award_transaction_recipient_cd_current	3834332	MN-05	05
+spring 2021	prime_award_transaction_recipient_cd_current	4960103	PA-14	09
+spring 2021	recipient_county_name	18217444	DOÃ‘A ANA	DOÑA ANA
+spring 2021	recipient_county_name	78046021	DOÃ‘A ANA	DOÑA ANA
+spring 2021	recipient_county_name	82187702	DOÃ‘A ANA	DOÑA ANA
+spring 2021	simplified_procedures_for_certain_commercial_items_code	2213762	0	N
+spring 2021	simplified_procedures_for_certain_commercial_items_code	2528464	0	N
+spring 2021	simplified_procedures_for_certain_commercial_items_code	3596422	0	N
+spring 2021	total_dollars_obligated	88988544	1939250.0000	705000.0000
+spring 2021	total_dollars_obligated	92746660	1748651.8750	1905011.9000
+spring 2021	total_dollars_obligated	92824078	49740084.0000	63121516.4800
+spring 2021	transaction_description	59583033	IGF::OT::IGF YELLOWFIN - THE PURPOSE OF THIS MODIFICATION IS TO ADD FUNDING IN THE AMOUNT OF $1,627,110.00 TO CLIN 0002 (ACRN AC) VIA PR HR0011622247. THIS MODIFICATION ALSO ADDS DFARS 252.204-0003 TO SECTION G. AS A RESULT OF THIS MODIFICATION, THE TOTAL FUNDED AMOUNT FOR THIS DOCUMENT WAS INCREASED BY $1,627,110.00 FROM $5,718,940.00 TO $7,346,050.00; THEREBY FULLY FUNDING THE EFFORT. SEE SUMMAR	IGF::OT::IGF YELLOWFIN - THE PURPOSE OF THIS MODIFICATION IS TO ADD FUNDING IN THE AMOUNT OF $1,627,110.00 TO CLIN 0002 (ACRN AC) VIA PR HR0011622247.  THIS MODIFICATION ALSO ADDS DFARS 252.204-0003 TO SECTION G.  AS A RESULT OF THIS MODIFICATION, THE TOTAL FUNDED AMOUNT FOR THIS DOCUMENT WAS INCREASED BY $1,627,110.00 FROM $5,718,940.00 TO $7,346,050.00; THEREBY FULLY FUNDING THE EFFORT.  SEE SUM
+spring 2021	transaction_description	61629707	THE PURPOSE OF THIS MODIFICATION IS TO INCORPORATE INTO THE CONTRACT CHANGE 141 OF THE TRICARE POLICY MANUAL (TPM141) AND CHANGE 149 OF THE TRICARE OPERATIONS MANUAL (TOM149) TITLED, "NATIONAL DEFENSE AUTHORIZATION ACT 2015, SECTION 702, EXPANDED MAIL ORDER", BOTH DATED AUGUST 26, 2015. THIS MODIFICATION IS ONLY FOR THE PURPOSE OF MAINTAINING THE CHRONOLOGICAL AND NUMERICAL ORDER OF THE MANUAL UPD	THE PURPOSE OF THIS MODIFICATION IS TO INCORPORATE INTO THE CONTRACT CHANGE 141 OF THE TRICARE POLICY MANUAL (TPM141) AND CHANGE 149 OF THE TRICARE OPERATIONS MANUAL (TOM149) TITLED, "NATIONAL DEFENSE AUTHORIZATION ACT 2015, SECTION 702, EXPANDED MAIL ORDER", BOTH DATED AUGUST 26, 2015.  THIS MODIFICATION IS ONLY FOR THE PURPOSE OF MAINTAINING THE CHRONOLOGICAL AND NUMERICAL ORDER OF THE MANUAL UP
+spring 2021	transaction_description	64040500	IGF::CT::IGF THE PURPOSE OF THIS MODIFICATION IS TO INCORPORATE, FULLY FUND, AND DEFINITIZE GROWTH AND NEW GROWTH WORK FOR THE USS AMERICA (LHA-6) FY-15 POST SHAKEDOWN AVAILABILITY (PSA), SSP: LHA6-15-CN01, AND TO RECAPTURE SHIPBUILDING CAPABILITY PRESERVATION AGREEMENT (SCPA) IN ACCORDANCE WITH THE REQUIREMENTS OF SECTION B OF THE BASIC CONTRACT AS FOLLOWS: RCC WORK ITEM # 586G 665-11-002-36 625G	IGF::CT::IGF THE PURPOSE OF THIS MODIFICATION IS TO INCORPORATE, FULLY FUND, AND DEFINITIZE GROWTH AND NEW GROWTH WORK FOR THE USS AMERICA (LHA-6) FY-15 POST SHAKEDOWN AVAILABILITY (PSA), SSP: LHA6-15-CN01, AND TO RECAPTURE SHIPBUILDING CAPABILITY PRESERVATION AGREEMENT (SCPA) IN ACCORDANCE WITH THE REQUIREMENTS OF SECTION B OF THE BASIC CONTRACT AS FOLLOWS:  RCC WORK ITEM # 586G 665-11-002-36 625
+spring 2021	vendoralternatename	6072133	AT&amp;T	AT&T
+spring 2021	vendoralternatename	7644116	AT&amp;T	AT&T
+spring 2021	vendoralternatename	34672563	PRATT &amp; WHITNEY MILITARY AFTERMARKET SERVICES	PRATT & WHITNEY MILITARY AFTERMARKET SERVICES
+spring 2021	vendoralternatesitecode	66769311	068551452	21075
+spring 2021	vendordoingasbusinessname	66744372	SMITH&amp;NEPHEW	SMITH&NEPHEW
+spring 2021	vendorlegalorganizationname	31303426	BAE SYSTEMS TECHNOLOGY SOLUTIONS &amp; SERVICES INC.	BAE SYSTEMS TECHNOLOGY SOLUTIONS & SERVICES INC.
+spring 2021	vendorlegalorganizationname	62101827	AUTOMATED LAUNDRY SYSTEMS &amp; SUPPLY CORPORATION	AUTOMATED LAUNDRY SYSTEMS & SUPPLY CORPORATION
+spring 2021	vendorlegalorganizationname	64040500	NATIONAL STEEL &amp; SHIPBUILDING COMPANY	NATIONAL STEEL & SHIPBUILDING COMPANY
+spring 2021	vendorname	15204434	HII MISSION TECHNOLOGIES CORP	MACAULAY-BROWN, INC
+spring 2021	vendorname	24023139	AMERICAN ASSOCIATION OF STATE HIGHWAY & TRANSPORTATION OFFICIALS	AMERICAN ASSOCIATION OF STATE HIGHWAY AND TRANSPORTATION OFF
+spring 2021	vendorname	28958715	CAE USA INC.	L3 TECHNOLOGIES, INC.
+spring 2021	vendorsitecode	66769311	9667644170000PR	072036317
+
+
+
+sweep_stratum	category	column_name	CSIStransactionID	before_value	after_value
+2017-18 reload	case_only	vendorname	24557488	NAKUURUQ SOLUTIONS LLC	Nakuuruq Solutions LLC
+2017-18 reload	case_only	vendorcountrycode	28082941	NAN	nan
+2017-18 reload	case_only	vendorcountrycode	29334253	NAN	nan
+2017-18 reload	case_only	vendorcountrycode	29060376	NAN	nan
+2017-18 reload	case_only	vendorcountrycode	26004811	NAN	nan
+2017-18 reload	code_label	informationtechnologycommercialitemcategory	71945971	Z: NOT IT PRODUCTS OR SERVICES	Z
+2017-18 reload	code_label	informationtechnologycommercialitemcategory	72039228	E: COMMERCIAL SERVICE	E
+2017-18 reload	code_label	informationtechnologycommercialitemcategory	69229091	E: COMMERCIAL SERVICE	E
+2017-18 reload	code_label	informationtechnologycommercialitemcategory	69416879	Z: NOT IT PRODUCTS OR SERVICES	Z
+2017-18 reload	code_label	informationtechnologycommercialitemcategory	69413493	Z: NOT IT PRODUCTS OR SERVICES	Z
+2017-18 reload	filled_blank	us_government_entity	2656680	NULL	0
+2017-18 reload	filled_blank	us_government_entity	42683362	NULL	0
+2017-18 reload	filled_blank	us_government_entity	45256026	NULL	0
+2017-18 reload	filled_blank	us_government_entity	41928186	NULL	0
+2017-18 reload	filled_blank	us_government_entity	34154265	NULL	0
+2017-18 reload	fips_format	prime_award_transaction_place_of_performance_county_fips_code	68629217	51650	650
+2017-18 reload	fips_format	prime_award_transaction_place_of_performance_county_fips_code	67175351	51710	710
+2017-18 reload	fips_format	prime_award_transaction_place_of_performance_county_fips_code	68056119	6013	13
+2017-18 reload	fips_format	prime_award_transaction_place_of_performance_county_fips_code	70726900	42091	91
+2017-18 reload	fips_format	prime_award_transaction_place_of_performance_county_fips_code	70152222	48141	141
+2017-18 reload	punctuation	vendorname	70152222	GLACIER TECHNOLOGIES LLC	GLACIER TECHNOLOGIES, LLC
+2017-18 reload	punctuation	vendorname	68629217	MISSION TECHNOLOGIES, INC	MISSION TECHNOLOGIES, INC.
+2017-18 reload	punctuation	vendorname	66626633	INTEGRATED SECURITY SOLUTIONS INC	INTEGRATED SECURITY SOLUTIONS, INC.
+2017-18 reload	punctuation	vendorname	37299338	COMPUTECH, INC.	COMPUTECH INC
+2017-18 reload	punctuation	transaction_description	67744862	IGF::OT::IGF NATIONAL MOBILE DEVICES AND SERVICES ORDER FOR WIRELESS SERVICE. REGION 4 AREA 1 OPTION PERIOD 1. OPTION PERIOD 4.	IGF::OT::IGF NATIONAL MOBILE DEVICES AND SERVICES ORDER FOR WIRELESS SERVICE.  REGION 4 AREA 1 OPTION PERIOD 1. OPTION PERIOD 4.
+2017-18 reload	rounding	baseandexercisedoptionsvalue	20557907	2597847.5000	2597847.5600
+2017-18 reload	rounding	baseandexercisedoptionsvalue	20482194	-3067.9099	-3067.9100
+2017-18 reload	rounding	baseandexercisedoptionsvalue	20504667	12170.4004	12170.4000
+2017-18 reload	rounding	baseandexercisedoptionsvalue	20470306	6659.1001	6659.1000
+2017-18 reload	rounding	baseandexercisedoptionsvalue	20692380	24838.4004	24838.4000
+2017-18 reload	time_of_day	last_modified_date	2656680	2017-08-15 00:00:00.0000000	2017-08-15 17:56:49.0000000
+2017-18 reload	time_of_day	last_modified_date	34154265	2017-08-15 00:00:00.0000000	2017-08-15 17:59:48.0000000
+2017-18 reload	time_of_day	last_modified_date	41928186	2017-08-25 00:00:00.0000000	2017-08-25 15:40:02.0000000
+2017-18 reload	time_of_day	last_modified_date	42683362	2017-08-02 00:00:00.0000000	2017-08-02 08:04:36.0000000
+2017-18 reload	time_of_day	last_modified_date	45256026	2017-08-17 00:00:00.0000000	2017-08-17 09:20:07.0000000
+2017-18 reload	zip_format	zipcode	71945971	921211522	92121
+2017-18 reload	zip_format	zipcode	72039228	201713299	20171
+2017-18 reload	zip_format	zipcode	67724677	314057310	31405
+2017-18 reload	zip_format	zipcode	67173311	606061838	60606
+2017-18 reload	zip_format	zipcode	67499799	554474723	55447
+other top dates	case_only	prime_awardee_executive3	134550694	KAY  DUNN	Kay  Dunn
+other top dates	case_only	prime_awardee_executive2	134550694	RYAN  ANGOLD	Ryan  Angold
+other top dates	case_only	prime_awardee_executive1	134550694	LUKE  HILLIER	Luke  Hillier
+other top dates	case_only	prime_awardee_executive5	134550694	MARK  LIBONATE	Mark  Libonate
+other top dates	case_only	prime_awardee_executive4	134550694	JULIE  COOKE	Julie  Cooke
+other top dates	code_label	informationtechnologycommercialitemcategory	71721763	Z: NOT IT PRODUCTS OR SERVICES	Z
+other top dates	code_label	informationtechnologycommercialitemcategory	69442947	Z: NOT IT PRODUCTS OR SERVICES	Z
+other top dates	code_label	informationtechnologycommercialitemcategory	69349638	Z: NOT IT PRODUCTS OR SERVICES	Z
+other top dates	code_label	informationtechnologycommercialitemcategory	69338464	Z: NOT IT PRODUCTS OR SERVICES	Z
+other top dates	code_label	informationtechnologycommercialitemcategory	69577133	Z: NOT IT PRODUCTS OR SERVICES	Z
+other top dates	filled_blank	us_government_entity	785030	NULL	0
+other top dates	filled_blank	us_government_entity	43450795	NULL	0
+other top dates	filled_blank	us_government_entity	45307880	NULL	0
+other top dates	filled_blank	us_government_entity	45139696	NULL	0
+other top dates	filled_blank	us_government_entity	45139757	NULL	0
+other top dates	fips_format	prime_award_transaction_place_of_performance_county_fips_code	142778358	25017	17
+other top dates	fips_format	prime_award_transaction_place_of_performance_county_fips_code	142802822	11001	1
+other top dates	fips_format	prime_award_transaction_place_of_performance_county_fips_code	142787631	8069	69
+other top dates	fips_format	prime_award_transaction_place_of_performance_county_fips_code	142831534	6059	59
+other top dates	fips_format	prime_award_transaction_place_of_performance_county_fips_code	142829179	6099	99
+other top dates	punctuation	vendorname	91634712	ZURA CONSULTING LLC	ZURA CONSULTING, LLC
+other top dates	punctuation	vendorname	91635350	ZURA CONSULTING LLC	ZURA CONSULTING, LLC
+other top dates	punctuation	vendorname	91617596	ZURA CONSULTING LLC	ZURA CONSULTING, LLC
+other top dates	punctuation	vendorname	88229770	KAUFMAN COMPANY, INC.	KAUFMAN COMPANY INC
+other top dates	punctuation	vendorname	88218242	MSC INDUSTRIAL DIRECT CO., INC.	MSC INDUSTRIAL DIRECT CO INC
+other top dates	rounding	total_dollars_obligated	2506987	6605.1401	6605.1400
+other top dates	rounding	total_dollars_obligated	2525490	78879.1172	78879.1200
+other top dates	rounding	total_dollars_obligated	2567655	6198.4302	6198.4300
+other top dates	rounding	total_dollars_obligated	2604148	12806.4004	12806.4000
+other top dates	rounding	total_dollars_obligated	2300043	345987.6250	345987.6300
+other top dates	time_of_day	last_modified_date	1010442	2021-11-25 00:00:00.0000000	2021-11-25 12:31:40.0000000
+other top dates	time_of_day	last_modified_date	785030	2017-11-29 00:00:00.0000000	2017-11-29 10:31:49.0000000
+other top dates	time_of_day	last_modified_date	8931035	2021-12-03 00:00:00.0000000	2021-12-03 18:02:37.0000000
+other top dates	time_of_day	last_modified_date	13504123	2021-11-25 00:00:00.0000000	2021-11-25 12:30:07.0000000
+other top dates	time_of_day	last_modified_date	15032714	2021-11-25 00:00:00.0000000	2021-11-25 07:56:39.0000000
+other top dates	zip_format	vendoralternatesitecode	15920623	841192099	84119
+other top dates	zip_format	vendoralternatesitecode	16579219	841192099	84119
+other top dates	zip_format	vendoralternatesitecode	14769916	841192099	84119
+other top dates	zip_format	vendoralternatesitecode	14569049	841192099	84119
+other top dates	zip_format	vendoralternatesitecode	12895562	841192099	84119
+spread	case_only	vendorname	21350835	SULO SUED GMBH & CO. KG	SULO Sued GmbH & Co. KG
+spread	case_only	prime_awardee_executive5	134515983	ASHLEY  SLABAUGH	Ashley  Slabaugh
+spread	case_only	prime_awardee_executive4	134515983	BRYAN  DAVIS	Bryan  Davis
+spread	case_only	prime_awardee_executive1	134515983	PETER  PROVENZANO	Peter  Provenzano
+spread	case_only	prime_awardee_executive3	134515983	JON  MARCELENO	Jon  Marceleno
+spread	code_label	informationtechnologycommercialitemcategory	71636397	Z: NOT IT PRODUCTS OR SERVICES	Z
+spread	code_label	informationtechnologycommercialitemcategory	69321873	Z: NOT IT PRODUCTS OR SERVICES	Z
+spread	code_label	informationtechnologycommercialitemcategory	69282542	Z: NOT IT PRODUCTS OR SERVICES	Z
+spread	code_label	informationtechnologycommercialitemcategory	69256203	Z: NOT IT PRODUCTS OR SERVICES	Z
+spread	code_label	informationtechnologycommercialitemcategory	69669817	D: NON-COMMERCIAL ITEM	D
+spread	filled_blank	us_government_entity	24930364	NULL	0
+spread	filled_blank	us_government_entity	20596258	NULL	0
+spread	filled_blank	us_government_entity	42099174	NULL	0
+spread	filled_blank	us_government_entity	42926069	NULL	0
+spread	filled_blank	us_government_entity	42781080	NULL	0
+spread	fips_format	prime_award_transaction_place_of_performance_county_fips_code	143797945	19153	153
+spread	fips_format	prime_award_transaction_place_of_performance_county_fips_code	143794601	4013	13
+spread	fips_format	prime_award_transaction_place_of_performance_county_fips_code	143800767	53033	33
+spread	fips_format	prime_award_transaction_place_of_performance_county_fips_code	143800266	16001	1
+spread	fips_format	prime_award_transaction_place_of_performance_county_fips_code	143786299	45063	63
+spread	punctuation	vendorname	90485190	AMERIQUAL GROUP LLC	AMERIQUAL GROUP, LLC
+spread	punctuation	vendorname	91679505	PIKE AVIATION, INC.	PIKE AVIATION INC
+spread	punctuation	vendorname	91632185	EAST RIVER ENERGY INC	EAST RIVER ENERGY, INC.
+spread	punctuation	vendorname	91633494	MOBIL OIL GUAM INC.	MOBIL OIL GUAM INC
+spread	punctuation	vendorname	91630337	SHORESIDE PETROLEUM, INC.	SHORESIDE PETROLEUM INC
+spread	rounding	total_dollars_obligated	134634433	113073.4063	113073.4100
+spread	rounding	total_dollars_obligated	134652079	7865.4502	7865.4500
+spread	rounding	total_dollars_obligated	134492242	11675.5703	11675.5700
+spread	rounding	total_dollars_obligated	134515983	75509.1328	75509.1300
+spread	rounding	total_dollars_obligated	134246065	1622.3101	1622.3100
+spread	time_of_day	last_modified_date	1748950	2025-05-22 00:00:00.0000000	2025-05-22 06:56:15.0000000
+spread	time_of_day	last_modified_date	1148741	2025-10-10 00:00:00.0000000	2025-10-10 12:39:51.0000000
+spread	time_of_day	last_modified_date	1212918	2025-10-16 00:00:00.0000000	2025-10-16 14:44:13.0000000
+spread	time_of_day	last_modified_date	633153	2025-04-02 00:00:00.0000000	2025-04-02 14:39:47.0000000
+spread	time_of_day	last_modified_date	714979	2022-02-17 00:00:00.0000000	2022-02-17 16:17:28.0000000
+spread	zip_format	vendoralternatesitecode	18341306	581022807	58102
+spread	zip_format	vendoralternatesitecode	66782306	21211	212113189
+spring 2021	case_only	prime_awardee_executive4	104735090	VINCENT  MARUCCI, JR.	Vincent  Marucci, Jr.
+spring 2021	case_only	prime_awardee_executive2	104735090	RICHARD  KUBU	Richard  Kubu
+spring 2021	case_only	prime_awardee_executive3	104735090	JOSEPH F DIGANGI	Joseph F DiGangi
+spring 2021	case_only	prime_awardee_executive1	104735090	LAWRENCE P MEDLER	Lawrence P Medler
+spring 2021	case_only	prime_awardee_executive4	104831102	JOEL  LIPKIN	Joel  Lipkin
+spring 2021	code_label	informationtechnologycommercialitemcategory	71374749	Z: NOT IT PRODUCTS OR SERVICES	Z
+spring 2021	code_label	informationtechnologycommercialitemcategory	71395044	Z: NOT IT PRODUCTS OR SERVICES	Z
+spring 2021	code_label	informationtechnologycommercialitemcategory	71522255	Z: NOT IT PRODUCTS OR SERVICES	Z
+spring 2021	code_label	informationtechnologycommercialitemcategory	71522072	Z: NOT IT PRODUCTS OR SERVICES	Z
+spring 2021	code_label	informationtechnologycommercialitemcategory	71520089	Z: NOT IT PRODUCTS OR SERVICES	Z
+spring 2021	filled_blank	us_government_entity	14051413	NULL	0
+spring 2021	filled_blank	us_government_entity	14487950	NULL	0
+spring 2021	filled_blank	us_government_entity	15553837	NULL	0
+spring 2021	filled_blank	us_government_entity	9484093	NULL	0
+spring 2021	filled_blank	us_government_entity	9938433	NULL	0
+spring 2021	fips_format	prime_award_transaction_place_of_performance_county_fips_code	77212396	24031	31
+spring 2021	fips_format	prime_award_transaction_place_of_performance_county_fips_code	77268055	39057	57
+spring 2021	fips_format	prime_award_transaction_place_of_performance_county_fips_code	77590709	39061	61
+spring 2021	fips_format	prime_award_transaction_place_of_performance_county_fips_code	77392371	51810	810
+spring 2021	fips_format	prime_award_transaction_place_of_performance_county_fips_code	79022566	51510	510
+spring 2021	punctuation	vendorname	89094342	WILLKOM, INC.	WILLKOM INC.
+spring 2021	punctuation	vendorname	88871630	BOOZ ALLEN HAMILTON INC	BOOZ ALLEN HAMILTON INC.
+spring 2021	punctuation	vendorname	88872642	QUALITY BIOLOGICAL INC	QUALITY BIOLOGICAL, INC.
+spring 2021	punctuation	vendorname	86761031	BOOZ ALLEN HAMILTON INC	BOOZ ALLEN HAMILTON INC.
+spring 2021	punctuation	vendorname	86990800	VENESCO & SAITECH JOINT VENTURE, LLC	VENESCO & SAITECH JOINT VENTURE LLC
+spring 2021	rounding	total_dollars_obligated	2507278	126830.7891	126830.7900
+spring 2021	rounding	total_dollars_obligated	2906282	79001.6875	79001.6900
+spring 2021	rounding	total_dollars_obligated	3334487	11898.6504	11898.6500
+spring 2021	rounding	total_dollars_obligated	3170178	26899.9102	26899.9100
+spring 2021	rounding	total_dollars_obligated	3266079	2307276.2500	2307276.1600
+spring 2021	time_of_day	last_modified_date	1542359	2019-07-13 00:00:00.0000000	2019-07-13 20:08:05.0000000
+spring 2021	time_of_day	last_modified_date	4148512	2017-11-13 00:00:00.0000000	2017-11-13 15:30:37.0000000
+spring 2021	time_of_day	last_modified_date	3834332	2017-09-11 00:00:00.0000000	2017-09-11 11:36:31.0000000
+spring 2021	time_of_day	last_modified_date	3596422	2017-12-27 00:00:00.0000000	2017-12-27 17:33:29.0000000
+spring 2021	time_of_day	last_modified_date	2528464	2017-11-02 00:00:00.0000000	2017-11-02 19:37:10.0000000
+
+
+
+Step E Complete: reports returned (Duration: 0 minutes)
+ 
+====================================================
+ETL.SP_Postgres_UpdatedAtSampleCompare COMPLETE
+Total Duration: 1 minutes
+End Time: 2026-12-31 17:52:16
+====================================================
