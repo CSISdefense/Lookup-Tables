@@ -22,9 +22,10 @@ library(askpass)
 library(DBI)
 library(askpass)
 
-
-login<-askpass("Please enter the login account")
-pwd<-askpass("Please enter the account password")
+if(!exists("login"))
+  login<-askpass("Please enter the login account")
+if(!exists("pwd"))
+  pwd<-askpass("Please enter the account password")
 
 con <- dbConnect(odbc(),
                  Driver = "SQL Server",
@@ -67,6 +68,10 @@ if(all(is.na(colnames)))
 for(i in colnames){
   # was sql<-sql[,c(i,pk)], which threw away every other SQL column after the first pass
   sqlcol<-sql[,c(i,pk)]
+  # If the csv column is text but SQL's isn't (e.g. Agency dates like 1/10/1988 vs SQL Date),
+  # make SQL's text too; otherwise R tries to turn the csv text into dates and fails
+  if(is.character(repo[[i]]) & !is.character(sqlcol[[i]]))
+    sqlcol[[i]]<-as.character(sqlcol[[i]])
   # [[i]] gives the column itself; repo[,colnames(repo)==i] gives a one-column table in a tibble
   repo$TemporaryHolder<-repo[[i]]
   repo<-repo[,colnames(repo)!=i]
@@ -83,7 +88,10 @@ for(i in colnames){
     repo[[i]][same_num]<-repo$TemporaryHolder[same_num]
   }
   # Report how many values SQL changed, so the update can be checked in the git diff
-  changed<-!is.na(repo[[i]]) & (is.na(repo$TemporaryHolder) | repo[[i]]!=repo$TemporaryHolder)
+  # Compare as text: when the csv column and the SQL column have different types (e.g. text vs
+  # date-time), R converts one to the other to compare, and values it can't convert give NA
+  changed<-!is.na(repo[[i]]) & (is.na(repo$TemporaryHolder) |
+                                  as.character(repo[[i]])!=as.character(repo$TemporaryHolder))
   if(any(changed))
     print(paste(i,":",sum(changed),"values updated from SQL"))
   repo<-repo %>% select(-TemporaryHolder)
@@ -252,8 +260,11 @@ for(i in colnames(sqlParent)){
 }
 
 # SQL Server ignores case, so "Fluor" and "FLUOR" are one ParentID there
-if(any(duplicated(toupper(str_trim(sqlParent$ParentID)))))
+if(any(duplicated(toupper(str_trim(sqlParent$ParentID))))){
+  # print(), because inside { } a value is only shown when you run that line by itself
+  print(sqlParent$ParentID[duplicated(toupper(str_trim(sqlParent$ParentID)))])
   stop("Duplicate ParentID")
+}
 # R doesn't ignore case, so give repo ParentIDs SQL's spelling before joining
 sql_row<-match(toupper(repoParent$ParentID),toupper(sqlParent$ParentID))
 repoParent$ParentID[!is.na(sql_row)]<-sqlParent$ParentID[sql_row[!is.na(sql_row)]]
